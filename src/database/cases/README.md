@@ -2,7 +2,7 @@
 
 Real, sourced case studies for FDE and product practice. Each file is one case: a problem with data points, the initiative taken, and the measured impact, with a link for every figure.
 
-Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix `telco`.
+Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix `telco`; banking, insurance, payments and lending use `banking`.
 
 ## Frontmatter
 
@@ -20,11 +20,12 @@ Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix
 | `initiative_type` | `ai-automation`, `ai-assist`, `ai-network`, `analytics-ml`, `digital-transformation`, `network-modernization`, `business-model`, `org-transformation` |
 | `outcome` | `positive`, `mixed` (gains with a documented downside or reversal), `in-progress` (targets only) |
 | `source_type` | Kind of evidence, such as company press release, vendor case study, news, peer-reviewed study |
+| `evidence` | How the figures were read (files from `banking-001` on): `opened` = original source opened; `secondary` = read in a case library that links to the original; `excerpt` = search excerpt only |
 | `sources_retrieved` | Date the sources were read |
 
 ## Case types
 
-The first five follow the case patterns used in FDE interview prep (based on public material about Wonderful's forward-deployed engineer loop). The last two cover cases outside that list.
+The first five follow the case patterns used in FDE interview prep (based on public material about Wonderful's forward-deployed engineer loop). The last three cover cases outside that list.
 
 | `case_type` | Pattern |
 | --- | --- |
@@ -34,6 +35,7 @@ The first five follow the case patterns used in FDE interview prep (based on pub
 | `multi-model-orchestration` | Combining several models or agents: routing, fallback, cost, latency |
 | `production-quality-fix` | Fixing quality problems in a live system without major downtime |
 | `network-operations-ai` | AI in network operations: faults, alarms, energy, fraud |
+| `risk-and-credit-ai` | AI in risk decisions: fraud, money laundering, identity checks and lending |
 | `business-transformation` | Non-AI or broader change: business model, pricing, organization, digital |
 
 ## Evidence rules
@@ -47,3 +49,4 @@ The first five follow the case patterns used in FDE interview prep (based on pub
 - Explain every product, programme, assistant or vendor name where it first appears: what it does, and for whom. "Scaled the Frag Magenta assistant" tells the reader nothing; "Frag Magenta, Telekom's customer service chatbot" does.
 - Spell out abbreviations on first use, such as RAN (radio access network).
 - When the source does not say what something does, write "not disclosed" instead of guessing.
+- When the original source was not opened, write "not checked" for the gaps, because the source may have the answer.
