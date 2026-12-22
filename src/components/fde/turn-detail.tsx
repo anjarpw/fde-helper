@@ -12,8 +12,8 @@ export function TurnDetail({ turn }: { turn: Turn }) {
         <p className={`text-sm ${muted}`}>No tool has finished yet.</p>
       )}
       <ol className="space-y-6">
-        {turn.loops.map(({ loop, calls, text }) => (
-          <li key={loop} className="space-y-6">
+        {turn.loops.map(({ calls, text }, index) => (
+          <li key={index} className="space-y-6">
             {text && (
               <div className="space-y-1.5">
                 <h3 className="text-sm font-medium">The model said</h3>

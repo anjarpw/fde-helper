@@ -39,43 +39,97 @@ describe("upsert_discoveries", () => {
     expect(result.state.step).toBe("questionaire");
   });
 
-  it.each([
-    ["unknown keys", [{ key: "nope", description: "x", weight: 1 }], "not a checklist key"],
-    ["new keys without a weight", [{ key: "volume", description: "x" }], "needs a description"],
-    ["completed keys", [{ key: "systems", weight: 1 }], "already completed"],
-    ["the same key twice", [{ key: "metric" }, { key: "metric" }], "twice"],
-  ])("rejects %s", async (_name, discoveries, message) => {
+  it("keeps the usable items and the most important new ones within the limit", async () => {
     const state = withState({
       discoveries: [discovery("metric"), discovery("systems", { isCompleted: true })],
     });
-    await expect(upsert.run({ discoveries }, state)).rejects.toThrow(message);
+    const { state: next, output } = await upsertDiscoveries(
+      ["metric", "volume", "systems", "scope", "hosting"],
+      2,
+    ).run(
+      {
+        discoveries: [
+          { key: "currentWorkflow", description: "x", weight: 1 },
+          { key: "systems", weight: 1 },
+          { key: "hosting", description: "x" },
+          { key: "scope", description: "x", weight: 0.4 },
+          { key: "volume", description: "x", weight: 0.9 },
+          { key: "metric" },
+        ],
+      },
+      state,
+    );
+    expect(next.discoveries.filter((d) => !d.isCompleted).map((d) => d.key)).toEqual([
+      "metric",
+      "volume",
+    ]);
+    expect(output).toEqual({
+      picked: ["volume", "metric"],
+      ignored: {
+        currentWorkflow: "not a checklist key",
+        systems: "already completed",
+        hosting: "over the limit of 2 open discoveries",
+        scope: "over the limit of 2 open discoveries",
+      },
+    });
   });
 
-  it("rejects more open discoveries than the limit", async () => {
-    const all = ["metric", "volume", "systems"].map((key) => ({ key, description: "x", weight: 1 }));
-    await expect(upsert.run({ discoveries: all }, initialState)).rejects.toThrow("at most 2");
+  it("keeps a new item without a weight, at medium weight", async () => {
+    const { state: next, output } = await upsert.run(
+      { discoveries: [{ key: "volume", description: "Count the calls" }] },
+      initialState,
+    );
+    expect(next.discoveries[0].weight).toBe(0.5);
+    expect(output).toEqual({
+      picked: ["volume"],
+      missingWeightSetTo: { weight: 0.5, keys: ["volume"] },
+    });
+  });
+
+  it("explains the structure when new items are only keys", async () => {
+    const keysOnly = { discoveries: [{ key: "metric" }, { key: "volume" }] };
+    await expect(upsert.run(keysOnly, initialState)).rejects.toThrow(
+      /"metric":"new, but without description".*needs all three fields/,
+    );
+  });
+
+  it("fails with the valid keys when nothing is usable", async () => {
+    const discoveries = [{ key: "constraints", description: "x", weight: 1 }];
+    await expect(upsert.run({ discoveries }, initialState)).rejects.toThrow(
+      "Use only these keys: metric, volume, systems.",
+    );
   });
 });
 
 describe("save_questions", () => {
   const state = withState({ discoveries: [discovery("metric"), discovery("volume")] });
 
-  it("normalizes the shares and reports what is still needed", async () => {
+  it("normalizes the shares and reports what has no question", async () => {
     const result = await saveQuestions.run(
       { questions: [{ question: "How long?", discoveryKeys: { metric: 3, volume: 1 } }] },
-      state,
+      withState({ discoveries: [...state.discoveries, discovery("scope")] }),
     );
     expect(result.state.questions).toEqual([
       { id: "q1", question: "How long?", discoveryKeys: { metric: 0.75, volume: 0.25 }, round: 1 },
     ]);
-    expect(result.output).toEqual({ saved: 1, stillNeeded: { metric: 2, volume: 2 } });
+    expect(result.output).toEqual({ saved: 1, notCovered: ["scope"] });
   });
 
-  it("fails when nothing new is saved", async () => {
-    const question = { question: "How long?", discoveryKeys: { metric: 1 } };
-    const first = await saveQuestions.run({ questions: [question] }, state);
-    await expect(saveQuestions.run({ questions: [question] }, first.state)).rejects.toThrow(
-      "Nothing saved",
+  it("says why questions were skipped, and fails when all of them were", async () => {
+    const ask = (question: string) => ({ question, discoveryKeys: { metric: 1 } });
+    const first = await saveQuestions.run(
+      { questions: [ask("A?"), ask("a?"), ...["B?", "C?", "D?", "E?", "F?"].map(ask)] },
+      state,
+    );
+    expect(first.output).toMatchObject({
+      saved: 5,
+      skipped: [
+        { question: "a?", reason: "already asked" },
+        { question: "F?", reason: "its discoveries already have enough questions" },
+      ],
+    });
+    await expect(saveQuestions.run({ questions: [ask("A?")] }, first.state)).rejects.toThrow(
+      'Nothing saved: [{"question":"A?","reason":"already asked"}]',
     );
   });
 
@@ -87,7 +141,7 @@ describe("save_questions", () => {
 
     const unrelated = { question: "Which system?", discoveryKeys: { systems: 1 } };
     await expect(saveQuestions.run({ questions: [unrelated] }, state)).rejects.toThrow(
-      "Nothing saved",
+      "links no open discovery",
     );
   });
 });
@@ -116,12 +170,12 @@ describe("ask_human", () => {
     });
   });
 
-  it("does not bother the person before there are enough questions", async () => {
+  it("does not bother the person before there are questions", async () => {
     const tool = askHumanTool(async () => {
       throw new Error("should not be asked");
     });
-    const state = withState({ discoveries: [discovery("metric")], questions: questions.slice(1) });
-    await expect(tool.run({}, state)).rejects.toThrow("Write more questions first for: metric");
+    const state = withState({ discoveries: [discovery("metric")], round: 2, questions });
+    await expect(tool.run({}, state)).rejects.toThrow("Call save_questions first");
   });
 });
 
@@ -142,13 +196,24 @@ describe("conclude", () => {
 
   it("starts the next round only when every open discovery has a conclusion", async () => {
     const first = await conclude.run({ conclusions: [param("metric", "completed")] }, state);
-    expect(first.output).toEqual({ stillNeeded: ["volume"] });
+    expect(first.output).toEqual({ concluded: ["metric"], stillNeeded: ["volume"] });
     expect(first.state).toMatchObject({ round: 1, step: "analyzer" });
     expect(first.state.conclusions[0]).toMatchObject({ questionIds: ["q1"], answers: ["12"] });
 
     const second = await conclude.run({ conclusions: [param("volume", "open")] }, first.state);
     expect(second.state).toMatchObject({ round: 2, step: "discovery" });
     expect(second.state.discoveries.map((d) => d.isCompleted)).toEqual([true, false]);
+  });
+
+  it("ignores unknown discoveries and questions, but needs one usable conclusion", async () => {
+    const known = { ...param("metric", "completed"), questionIds: ["q1", "q99"] };
+    const unknown = param("constraints", "completed");
+    const result = await conclude.run({ conclusions: [known, unknown] }, state);
+    expect(result.state.conclusions[0].questionIds).toEqual(["q1"]);
+    expect(result.output).toMatchObject({ ignored: { constraints: "not a saved discovery" } });
+    await expect(conclude.run({ conclusions: [unknown] }, state)).rejects.toThrow(
+      "Conclude these: metric, volume.",
+    );
   });
 
   it("can reopen a completed discovery", async () => {

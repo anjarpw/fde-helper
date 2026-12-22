@@ -1,6 +1,6 @@
-// Turns the events of a run into what the page shows.
-import type { RunEvent, ToolCallRecord } from "@/agent/events";
-import type { Conclusion, Discovery, PersonaName, Question } from "@/agent/state";
+// Turns the events of a run into what the sidebar shows.
+import type { LoopEvent, ToolCallRecord } from "@/agent/events";
+import type { PersonaName } from "@/agent/state";
 
 export const PERSONA_LABELS: Record<PersonaName, string> = {
   discovery: "Discovery",
@@ -8,74 +8,23 @@ export const PERSONA_LABELS: Record<PersonaName, string> = {
   analyzer: "Analyzer",
 };
 
-export type Loop = { loop: number; calls: ToolCallRecord[]; text: string };
+export type Loop = { calls: ToolCallRecord[]; text: string };
 
 /** Consecutive loops of one persona. */
 export type Turn = { id: number; round: number; persona: PersonaName; loops: Loop[] };
 
-export type RunEnd = Extract<
-  RunEvent,
-  { type: "runFinished" | "runFailed" | "runCancelled" }
->;
-
-export type RunView = {
-  /** Index of the next event, so that events replayed after a reconnect are skipped. */
-  nextIndex: number;
-  problemStatement: string;
-  turns: Turn[];
-  /** The questions the run is waiting on, if any. */
-  questions: Question[] | null;
-  discoveries: Discovery[];
-  conclusions: Conclusion[];
-  end: RunEnd | null;
-};
-
-export const emptyRunView: RunView = {
-  nextIndex: 0,
-  problemStatement: "",
-  turns: [],
-  questions: null,
-  discoveries: [],
-  conclusions: [],
-  end: null,
-};
-
-export function applyEvent(
-  view: RunView,
-  { index, event }: { index: number; event: RunEvent },
-): RunView {
-  if (index < view.nextIndex) return view;
-  return { ...view, ...changesFrom(view, event), nextIndex: index + 1 };
-}
-
-function changesFrom(view: RunView, event: RunEvent): Partial<RunView> {
-  switch (event.type) {
-    case "runStarted":
-      return { problemStatement: event.problemStatement };
-    case "loopStarted": {
-      // Compared by persona only: the analyzer hands over after the round number went up.
-      if (view.turns.at(-1)?.persona === event.persona) return {};
-      const { loop: id, round, persona } = event;
-      return { turns: [...view.turns, { id, round, persona, loops: [] }] };
-    }
-    case "loopFinished": {
-      const { loop, calls, text, discoveries, conclusions } = event;
-      const turns = view.turns.map((turn, i) =>
-        i === view.turns.length - 1
-          ? { ...turn, loops: [...turn.loops, { loop, calls, text }] }
-          : turn,
-      );
-      return { turns, discoveries, conclusions };
-    }
-    case "questionsAsked":
-      return { questions: event.questions };
-    case "answersReceived":
-      return { questions: null };
-    case "runFinished":
-    case "runFailed":
-    case "runCancelled":
-      return { end: event, questions: null };
+export function addEvent(turns: Turn[], event: LoopEvent): Turn[] {
+  const last = turns.at(-1);
+  if (event.type === "loopStarted") {
+    // Compared by persona only: the analyzer hands over after the round number went up, and
+    // a continued run goes on with the persona it stopped at.
+    if (last?.persona === event.persona) return turns;
+    const { round, persona } = event;
+    return [...turns, { id: turns.length + 1, round, persona, loops: [] }];
   }
+  if (!last) return turns;
+  const { calls, text } = event;
+  return [...turns.slice(0, -1), { ...last, loops: [...last.loops, { calls, text }] }];
 }
 
 export function callsOf(turn: Turn): ToolCallRecord[] {
@@ -97,11 +46,17 @@ const list = (value: unknown, key: string): unknown[] => {
 export function summarize(calls: ToolCallRecord[]): string {
   const done = (name: string) =>
     calls.filter((call) => call.name === name && call.status === "success");
-  const verdicts = done("conclude").flatMap((call) => list(call.args, "conclusions"));
+  // Only what the tool accepted counts, as it can leave out parts of a call.
+  const verdicts = done("conclude").flatMap((call) => {
+    const concluded = list(call.result, "concluded");
+    return list(call.args, "conclusions").filter((v) =>
+      concluded.includes(field(v, "discoverykey")),
+    );
+  });
   const withVerdict = (verdict: string) =>
     verdicts.filter((v) => field(v, "verdict") === verdict).length;
 
-  const picked = done("upsert_discoveries").flatMap((c) => list(c.args, "discoveries")).length;
+  const picked = done("upsert_discoveries").flatMap((c) => list(c.result, "picked")).length;
   const saved = done("save_questions").reduce(
     (sum, call) => sum + Number(field(call.result, "saved") ?? 0),
     0,

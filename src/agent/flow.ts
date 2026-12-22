@@ -1,43 +1,96 @@
 // Server only: @anjarpw/agentic-persona 0.2.0 can't be bundled for the browser.
 import { NativeRunner, SWITCH_PERSONA, generateUUID } from "@anjarpw/agentic-persona";
-import type { FlowControl, LLModelWrapper, Message } from "@anjarpw/agentic-persona";
+import type { FlowControl, LLModelWrapper, Message, ToolCall } from "@anjarpw/agentic-persona";
+import { parseStringArguments, toolCallsInText } from "@/lib/llm/text-tool-calls";
 import type { LoopEvent } from "./events";
-import { createPersonas, describeNextStep } from "./personas";
-import { initialState as emptyState, type AgentState, type PersonaName } from "./state";
-import type { AskHuman } from "./tools";
+import {
+  FILL_IN,
+  createPersonas,
+  describeNextStep,
+  describeRetry,
+  onlyPossibleCall,
+} from "./personas";
+import {
+  initialState as emptyState,
+  questionsThisRound,
+  type AgentState,
+  type Answer,
+  type PersonaName,
+} from "./state";
 
 const LOOPS_PER_ROUND = 25;
 const MAX_REMINDERS = 5;
+const MAX_FAILURES_IN_A_ROW = 3;
 
 export type AgentOptions = {
   model: LLModelWrapper;
   problemStatement: string;
-  askHuman: AskHuman;
   /** Stops after this many rounds, even with discoveries still open. */
   maxRounds?: number;
   picksPerRound?: number;
-  /** Called after every loop. Store the state to resume a failed run with `initialState`. */
-  onState?: (state: AgentState) => void;
-  /** Called when a loop starts and when its tools have run. */
+  /** Called when a loop starts and when its tools have run, with the state after it. */
   onEvent?: (event: LoopEvent) => void;
+  /** Where to continue. The run keeps nothing itself, so the caller has to store the state. */
   initialState?: AgentState;
+  /** The answers to the questions in `initialState`, when it stopped to wait for them. */
+  answers?: Answer[];
 };
 
-/** "stopped" means the model kept answering in words. */
-export type AgentStatus = "completed" | "roundLimit" | "stopped";
+/**
+ * "waiting": the person has to answer this round's questions; continue with `answers`.
+ * "stopped": the model kept answering in words. "stuck": it kept making calls that failed.
+ */
+export type AgentStatus = "waiting" | "completed" | "roundLimit" | "stopped" | "stuck";
 
 export type AgentResult = {
   status: AgentStatus;
   state: AgentState;
-  /** The model's last answer in words. */
+  /** The model's last answer in words, or the last error when it got stuck. */
   reply: string;
 };
 
-function createFlowControl({
-  onState,
-  onEvent,
-}: Pick<AgentOptions, "onState" | "onEvent">): FlowControl<AgentState> {
-  return {
+/** The flow of the agent, and the model wrapped so that it is only asked when it has a choice. */
+function createFlow({ model, onEvent }: Pick<AgentOptions, "model" | "onEvent">) {
+  // Set while the messages of a loop are composed, and used by the model call that follows.
+  let ownCall: ReturnType<typeof onlyPossibleCall> = null;
+  // The errors of the latest loops in which every call failed.
+  let failures: string[] = [];
+  // What the model said in the previous loop instead of making a call.
+  let replyInWords: string | null = null;
+
+  const wrappedModel: LLModelWrapper = {
+    invoke: async (messages, tools) => {
+      if (!ownCall) {
+        const reply = await model.invoke(messages, tools);
+        const written =
+          reply.toolCalls.length === 0 && !reply.content.includes(FILL_IN)
+            ? toolCallsInText(reply.content, tools)
+            : [];
+        const calls: ToolCall[] = [
+          ...reply.toolCalls,
+          ...written.map((call) => ({ ...call, id: generateUUID(), role: "assistant" as const })),
+        ];
+        return {
+          ...reply,
+          content: written.length > 0 ? "" : reply.content,
+          toolCalls: calls
+            // The run first has to stop for the answers. The app makes this call with them.
+            .filter((call) => call.name !== "ask_human")
+            .map((call) => ({ ...call, args: parseStringArguments(call.args) })),
+        };
+      }
+      return {
+        role: "assistant",
+        content: "",
+        toolCalls: [{ ...ownCall, id: generateUUID(), role: "assistant" }],
+        id: generateUUID(),
+        persona: "", // the runner stamps persona and loop
+        loop: 0,
+      };
+    },
+  };
+
+  const flowControl: FlowControl<AgentState> = {
     // The instructions already hold the whole state, so the previous loop is enough
     // history. With more of it, small models start repeating their old calls.
     composeMessages: async ({ firstUserQuery, history, persona, state, currentLoop }) => {
@@ -47,6 +100,9 @@ function createFlowControl({
         round: state.round,
         persona: persona.name as PersonaName,
       });
+      ownCall = onlyPossibleCall(persona.name, state);
+      if (ownCall) return [];
+
       const base = { persona: persona.name, loop: currentLoop };
       return [
         {
@@ -62,7 +118,10 @@ function createFlowControl({
           ...base,
           id: generateUUID(),
           role: "user",
-          content: describeNextStep(persona.name, state),
+          content:
+            replyInWords === null
+              ? describeNextStep(state)
+              : `${describeNextStep(state)}\n\n${describeRetry(replyInWords, state)}`,
         },
       ];
     },
@@ -77,8 +136,15 @@ function createFlowControl({
       }),
 
     updateHistory: ({ history, generatedMessagesForThisSingleLoop, state }) => {
-      onState?.(state);
       onEvent?.(describeLoop(generatedMessagesForThisSingleLoop, state));
+      const results = generatedMessagesForThisSingleLoop.flatMap((m) =>
+        m.role === "tool" ? [m.toolResult.result] : [],
+      );
+      const errors = results.flatMap((r) => (r.status === "failed" ? [r.error] : []));
+      const said = generatedMessagesForThisSingleLoop.find((m) => m.role === "assistant");
+      replyInWords = results.length === 0 ? (said?.content ?? "") : null;
+      if (errors.length < results.length) failures = [];
+      else if (errors.length > 0) failures.push(errors.join(" "));
       // A reply in words is not kept: small models would copy it instead of calling a tool.
       return [
         ...history,
@@ -88,6 +154,12 @@ function createFlowControl({
       ];
     },
   };
+
+  /** The last error, once the model has failed too often in a row. */
+  const stuckOn = () =>
+    failures.length >= MAX_FAILURES_IN_A_ROW ? (failures.at(-1) ?? null) : null;
+
+  return { flowControl, model: wrappedModel, stuckOn };
 }
 
 function describeLoop(messages: readonly Readonly<Message>[], state: AgentState): LoopEvent {
@@ -101,39 +173,39 @@ function describeLoop(messages: readonly Readonly<Message>[], state: AgentState)
       return [{ id, name, args, status: result.status, result: output }];
     }),
     text: messages.map((m) => (m.role === "assistant" ? m.content : "")).join(""),
-    discoveries: state.discoveries,
-    conclusions: state.conclusions,
+    state,
   };
 }
 
-/** Repeats pick, ask, answer and conclude until discovery is complete or the rounds run out. */
+/**
+ * Repeats pick, ask, answer and conclude until discovery is complete or the rounds run out.
+ * Returns early with "waiting" whenever the person has to answer.
+ */
 export async function runAgent({
   model,
   problemStatement,
-  askHuman,
   maxRounds = 5,
   picksPerRound = 8,
-  onState,
   onEvent,
   initialState = emptyState,
+  answers,
 }: AgentOptions): Promise<AgentResult> {
-  // The runner reports a tool's error to the model, which would only ask again.
-  // When the person can't be reached, the run has to end instead.
-  let humanFailure: { error: unknown } | null = null;
-  const personas = createPersonas(async (questions) => {
-    try {
-      return await askHuman(questions);
-    } catch (error) {
-      humanFailure = { error };
-      throw error;
-    }
+  let unusedAnswers = answers ?? null;
+  const personas = createPersonas(async () => {
+    const given = unusedAnswers ?? [];
+    unusedAnswers = null;
+    return given;
   }, picksPerRound);
 
-  const statusOf = (state: AgentState): AgentResult["status"] => {
+  const statusOf = (state: AgentState): AgentStatus => {
     if (state.isFinished) return "completed";
-    return state.round > maxRounds ? "roundLimit" : "stopped";
+    if (state.round > maxRounds) return "roundLimit";
+    const hasQuestions = state.step === "questionaire" && questionsThisRound(state).length > 0;
+    return hasQuestions && unusedAnswers === null ? "waiting" : "stopped";
   };
-  const isOver = (state: AgentState) => humanFailure !== null || statusOf(state) !== "stopped";
+  const flow = createFlow({ model, onEvent });
+  const isOver = (state: AgentState) =>
+    flow.stuckOn() !== null || statusOf(state) !== "stopped";
 
   if (isOver(initialState)) {
     return { status: statusOf(initialState), state: initialState, reply: "" };
@@ -141,9 +213,9 @@ export async function runAgent({
 
   const runner = new NativeRunner<AgentState>({
     personas,
-    llModelsByPersona: Object.fromEntries(personas.map((p) => [p.name, model])),
+    llModelsByPersona: Object.fromEntries(personas.map((p) => [p.name, flow.model])),
     isTerminatingCondition: (_toolCalls, state) => isOver(state),
-    flowControl: createFlowControl({ onState, onEvent }),
+    flowControl: flow.flowControl,
   });
   const maxLoop = LOOPS_PER_ROUND * maxRounds;
 
@@ -162,6 +234,7 @@ export async function runAgent({
     });
   }
 
-  if (humanFailure) throw (humanFailure as { error: unknown }).error;
+  const error = flow.stuckOn();
+  if (error !== null) return { status: "stuck", state: result.state, reply: error };
   return { status: statusOf(result.state), ...result };
 }

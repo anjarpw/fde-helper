@@ -78,9 +78,13 @@ Questions and answers:
 - q2 (`metric` 0.6, `breakpoints` 0.4): How long do patients wait at the busiest time of day? "No idea, the phone system doesn't tell us."
 - q3 (`metric` 1): What phone wait would you be happy with? "Two minutes."
 
+Arguments of the `conclude` call:
+
 ```json
-[
-  { "discoverykey": "breakpoints", "questionIds": ["q1"], "conclusion": "Booking calls stall while front-desk staff put the patient on hold and ring the clinic, because each clinic keeps its own schedule.", "weight": "high", "verdict": "completed" },
-  { "discoverykey": "metric", "questionIds": ["q2", "q3"], "conclusion": "The phone wait should drop to 2 minutes. The current wait is unknown, because the phone system does not report it. Still missing: another way to measure it, and who will do that.", "weight": "medium", "verdict": "open" }
-]
+{
+  "conclusions": [
+    { "discoverykey": "breakpoints", "questionIds": ["q1"], "conclusion": "Booking calls stall while front-desk staff put the patient on hold and ring the clinic, because each clinic keeps its own schedule.", "weight": "high", "verdict": "completed" },
+    { "discoverykey": "metric", "questionIds": ["q2", "q3"], "conclusion": "The phone wait should drop to 2 minutes. The current wait is unknown, because the phone system does not report it. Still missing: another way to measure it, and who will do that.", "weight": "medium", "verdict": "open" }
+  ]
+}
 ```

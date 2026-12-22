@@ -24,12 +24,15 @@ export function Findings({ discoveries, conclusions }: Props) {
             <li key={d.key} className="space-y-1 py-3 text-sm">
               <div className="flex items-baseline justify-between gap-4">
                 <h3 className="font-mono font-medium">{d.key}</h3>
-                <span
-                  className={`text-xs ${
-                    d.isCompleted ? "font-medium text-emerald-700 dark:text-emerald-400" : muted
-                  }`}
-                >
-                  {d.isCompleted ? "Completed" : "Open"}
+                <span className={`flex shrink-0 gap-3 text-xs ${muted}`}>
+                  <span className="tabular-nums">Weight {d.weight.toFixed(2)}</span>
+                  <span
+                    className={
+                      d.isCompleted ? "font-medium text-emerald-700 dark:text-emerald-400" : ""
+                    }
+                  >
+                    {d.isCompleted ? "Completed" : "Open"}
+                  </span>
                 </span>
               </div>
               <p className={muted}>{d.description}</p>

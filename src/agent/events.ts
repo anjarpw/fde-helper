@@ -1,5 +1,5 @@
 // What a run reports to the page. The browser imports this too, so import only types here.
-import type { Conclusion, Discovery, PersonaName, Question } from "./state";
+import type { AgentState, PersonaName } from "./state";
 import type { AgentStatus } from "./flow";
 
 export type ToolCallRecord = {
@@ -20,19 +20,12 @@ export type LoopEvent =
       calls: ToolCallRecord[];
       /** What the model said in words, usually empty. */
       text: string;
-      discoveries: Discovery[];
-      conclusions: Conclusion[];
+      /** The state after this loop. */
+      state: AgentState;
     };
 
+/** What the server streams while it works on a run. The last event is one of the last two. */
 export type RunEvent =
-  | { type: "runStarted"; problemStatement: string; model: string }
   | LoopEvent
-  | { type: "questionsAsked"; questions: Question[] }
-  | { type: "answersReceived" }
-  | { type: "runFinished"; status: AgentStatus; reply: string }
-  | { type: "runFailed"; error: string }
-  | { type: "runCancelled" };
-
-export function isFinalEvent(event: RunEvent): boolean {
-  return ["runFinished", "runFailed", "runCancelled"].includes(event.type);
-}
+  | { type: "runEnded"; status: AgentStatus; reply: string }
+  | { type: "runFailed"; error: string };

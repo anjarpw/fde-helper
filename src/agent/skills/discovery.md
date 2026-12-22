@@ -23,7 +23,7 @@ type UpsertDiscoveryParam = {
 
 A new item needs all three fields. For an open discovery, give the key and only the fields that change. You cannot complete a discovery: only the analysis step does that.
 
-Pick exactly N different items. Pick fewer only when every other item is completed, already answered by the problem statement, or would not change the plan.
+Pick exactly N different items, never more. Pick fewer only when every other item is completed, already answered by the problem statement, or would not change the plan.
 
 There are two exceptions:
 
@@ -31,6 +31,8 @@ There are two exceptions:
 - The first message contains no problem statement: do not call a tool. Reply with one sentence asking for it.
 
 ## Checklist
+
+The keys are the words in backticks. The numbered headings only group them and are not keys.
 
 ### 1. Business outcome
 
@@ -150,12 +152,16 @@ Previous discoveries:
 - `rootCause` (completed): Patients wait because front-desk staff ring the clinic during each call, as each clinic keeps its own schedule. The call log shows this in most long calls.
 - `metric` (open): The average phone wait should drop to 2 minutes. Nobody knows the current wait.
 
+Arguments of the `upsert_discoveries` call:
+
 ```json
-[
-  { "key": "systems", "description": "List which systems or files each clinic uses to keep its doctors' schedules, and which of them front-desk staff can open during a booking call.", "weight": 0.95 },
-  { "key": "metric", "description": "Find out how the current phone wait can be measured and who will measure it, now that the target is 2 minutes.", "weight": 0.85 },
-  { "key": "apiAccess", "description": "Find out whether the clinics' schedules can be read and updated automatically, how to get access, and which rate limits apply.", "weight": 0.8 }
-]
+{
+  "discoveries": [
+    { "key": "systems", "description": "List which systems or files each clinic uses to keep its doctors' schedules, and which of them front-desk staff can open during a booking call.", "weight": 0.95 },
+    { "key": "metric", "description": "Find out how the current phone wait can be measured and who will measure it, now that the target is 2 minutes.", "weight": 0.85 },
+    { "key": "apiAccess", "description": "Find out whether the clinics' schedules can be read and updated automatically, how to get access, and which rate limits apply.", "weight": 0.8 }
+  ]
+}
 ```
 
 `metric` is open, so it takes a place, and its description now covers only what is missing. `rootCause` is completed, so it is left out. Its conclusion makes `systems` and `apiAccess` the most important new items.

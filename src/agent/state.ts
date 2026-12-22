@@ -88,12 +88,6 @@ export function questionTarget(state: AgentState, discovery: Discovery): number 
     return discovery.weight <= 0.7 ? 4 : 5
 }
 
-export function needingQuestions(state: AgentState): Discovery[] {
-    return openDiscoveries(state).filter(
-        (d) => questionCount(state, d.key) < questionTarget(state, d),
-    )
-}
-
 /** Open discoveries that have no conclusion from this round yet. */
 export function needingConclusion(state: AgentState): Discovery[] {
     return openDiscoveries(state).filter(

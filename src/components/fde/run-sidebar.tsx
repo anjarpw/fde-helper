@@ -4,13 +4,15 @@ import {
   callsOf,
   plural,
   summarize,
-  type RunView,
   type Turn,
 } from "@/lib/run-view";
+import type { SavedRun } from "@/store/run-store";
 import { muted } from "./styles";
 
 type Props = {
-  view: RunView;
+  run: SavedRun;
+  /** How many questions wait for the person. */
+  waitingCount: number;
   /** The id of the open turn, or null for the overview. */
   selectedId: number | null;
   onSelect: (id: number | null) => void;
@@ -18,12 +20,12 @@ type Props = {
 
 type Activity = "working" | "waiting" | null;
 
-export function RunSidebar({ view, selectedId, onSelect }: Props) {
-  const rounds = [...new Set(view.turns.map((turn) => turn.round))];
-  const current = view.end ? null : view.turns.at(-1);
+export function RunSidebar({ run, waitingCount, selectedId, onSelect }: Props) {
+  const rounds = [...new Set(run.turns.map((turn) => turn.round))];
   const activityOf = (turn: Turn): Activity => {
-    if (turn !== current) return null;
-    return view.questions ? "waiting" : "working";
+    if (turn !== run.turns.at(-1)) return null;
+    if (run.status === "waiting") return "waiting";
+    return run.status === "running" ? "working" : null;
   };
 
   return (
@@ -33,9 +35,9 @@ export function RunSidebar({ view, selectedId, onSelect }: Props) {
     >
       <SidebarItem isSelected={selectedId === null} onClick={() => onSelect(null)}>
         <span className="block font-medium">Overview</span>
-        {view.questions && (
+        {waitingCount > 0 && (
           <span className="block text-xs font-medium text-amber-700 dark:text-amber-400">
-            {plural(view.questions.length, "question")} waiting for you
+            {plural(waitingCount, "question")} waiting for you
           </span>
         )}
       </SidebarItem>
@@ -44,7 +46,7 @@ export function RunSidebar({ view, selectedId, onSelect }: Props) {
         <section key={round} className="mt-4">
           <h2 className={`px-3 pb-1 text-xs font-medium ${muted}`}>Round {round}</h2>
           <ol className="space-y-0.5">
-            {view.turns
+            {run.turns
               .filter((turn) => turn.round === round)
               .map((turn) => (
                 <li key={turn.id}>

@@ -2,52 +2,29 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState, type FormEvent } from "react";
+import { useId, type FormEvent } from "react";
 import { selectedModel, useLlmStore } from "@/store/llm-store";
-import { control, errorText, muted, primaryButton } from "./styles";
+import { useRunStore } from "@/store/run-store";
+import { control, muted, primaryButton } from "./styles";
 
 export function StartForm() {
   const router = useRouter();
   const llm = useLlmStore();
   const model = selectedModel(llm);
   const problemId = useId();
-  const [isStarting, setIsStarting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const create = useRunStore((store) => store.create);
   const isReady = llm.status === "connected" && model !== null;
 
-  async function start(event: FormEvent<HTMLFormElement>) {
+  function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    setIsStarting(true);
-    setError(null);
-
-    const response = await fetch("/api/agent/runs", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        problemStatement: form.get("problemStatement"),
-        maxRounds: Number(form.get("maxRounds")),
-        picksPerRound: Number(form.get("picksPerRound")),
-        model,
-        connection:
-          llm.provider === "ollama"
-            ? { provider: "ollama", baseUrl: llm.ollamaUrl }
-            : {
-                provider: "external",
-                baseUrl: llm.externalUrl,
-                apiKey: llm.apiKey,
-                organization: llm.organization,
-              },
-      }),
-    }).catch(() => null);
-    const body = await response?.json().catch(() => null);
-
-    if (response?.ok && body?.runId) {
-      router.push(`/fde/${body.runId}`);
-      return;
-    }
-    setError(body?.error ?? "This app's server didn't respond.");
-    setIsStarting(false);
+    const runId = create({
+      problemStatement: String(form.get("problemStatement")).trim(),
+      maxRounds: Number(form.get("maxRounds")),
+      picksPerRound: Number(form.get("picksPerRound")),
+    });
+    // The page of the run starts it.
+    router.push(`/fde/${runId}`);
   }
 
   return (
@@ -74,8 +51,8 @@ export function StartForm() {
         Each round asks 3 to 5 questions per discovery. Some questions cover several.
       </p>
 
-      <button type="submit" disabled={!isReady || isStarting} className={primaryButton}>
-        {isStarting ? "Starting…" : "Start discovery"}
+      <button type="submit" disabled={!isReady} className={primaryButton}>
+        Start discovery
       </button>
 
       {llm.restored && llm.status !== "connecting" && !isReady && (
@@ -85,11 +62,6 @@ export function StartForm() {
             Settings
           </Link>{" "}
           first.
-        </p>
-      )}
-      {error && (
-        <p role="alert" className={errorText}>
-          {error}
         </p>
       )}
     </form>

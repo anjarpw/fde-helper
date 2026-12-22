@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { RunEvent, ToolCallRecord } from "@/agent/events";
-import { applyEvent, emptyRunView, summarize } from "./run-view";
+import type { LoopEvent, ToolCallRecord } from "@/agent/events";
+import { initialState } from "@/agent/state";
+import { addEvent, summarize, type Turn } from "./run-view";
 
 const call = (name: string, extra: Partial<ToolCallRecord> = {}): ToolCallRecord => ({
   id: name,
@@ -10,48 +11,29 @@ const call = (name: string, extra: Partial<ToolCallRecord> = {}): ToolCallRecord
   result: undefined,
   ...extra,
 });
-const finished = (loop: number, ...calls: ToolCallRecord[]): RunEvent => ({
+const finished = (loop: number, ...calls: ToolCallRecord[]): LoopEvent => ({
   type: "loopFinished",
   loop,
   calls,
   text: "",
-  discoveries: [],
-  conclusions: [],
+  state: initialState,
 });
-const replay = (events: RunEvent[]) =>
-  events.reduce((view, event, index) => applyEvent(view, { index, event }), emptyRunView);
 
-describe("applyEvent", () => {
+describe("addEvent", () => {
   it("groups loops by persona and keeps the analyzer's handover in its own round", () => {
-    const view = replay([
+    const events: LoopEvent[] = [
       { type: "loopStarted", loop: 1, round: 1, persona: "analyzer" },
       finished(1, call("conclude")),
       { type: "loopStarted", loop: 2, round: 2, persona: "analyzer" },
       finished(2, call("switch_persona")),
-      { type: "loopStarted", loop: 3, round: 2, persona: "discovery" },
+      // A continued run counts its loops from 1 again.
+      { type: "loopStarted", loop: 1, round: 2, persona: "discovery" },
+    ];
+    const turns = events.reduce<Turn[]>(addEvent, []);
+    expect(turns.map((t) => [t.id, t.round, t.persona, t.loops.length])).toEqual([
+      [1, 1, "analyzer", 2],
+      [2, 2, "discovery", 0],
     ]);
-    expect(view.turns.map((t) => [t.round, t.persona, t.loops.length])).toEqual([
-      [1, "analyzer", 2],
-      [2, "discovery", 0],
-    ]);
-  });
-
-  it("shows questions until they are answered or the run ends", () => {
-    const asked: RunEvent = { type: "questionsAsked", questions: [] };
-    expect(replay([asked]).questions).toEqual([]);
-    expect(replay([asked, { type: "answersReceived" }]).questions).toBeNull();
-    expect(replay([asked, { type: "runCancelled" }])).toMatchObject({
-      questions: null,
-      end: { type: "runCancelled" },
-    });
-  });
-
-  it("skips events that were already applied", () => {
-    const view = replay([
-      { type: "loopStarted", loop: 1, round: 1, persona: "discovery" },
-      finished(1),
-    ]);
-    expect(applyEvent(view, { index: 1, event: finished(1) })).toBe(view);
   });
 });
 
@@ -68,11 +50,18 @@ describe("summarize", () => {
     ).toBe("6 questions saved, 2 answered, 1 skipped, 1 failed");
   });
 
-  it("counts verdicts", () => {
-    const conclusions = [{ verdict: "completed" }, { verdict: "open" }, { verdict: "open" }];
-    expect(summarize([call("conclude", { args: { conclusions } })])).toBe(
-      "1 completed, 2 still open",
-    );
+  it("counts only what the tool accepted", () => {
+    const conclusions = [
+      { discoverykey: "a", verdict: "completed" },
+      { discoverykey: "b", verdict: "open" },
+      { discoverykey: "nope", verdict: "open" },
+    ];
+    expect(
+      summarize([
+        call("upsert_discoveries", { result: { picked: ["a", "b"], ignored: { nope: "x" } } }),
+        call("conclude", { args: { conclusions }, result: { concluded: ["a", "b"] } }),
+      ]),
+    ).toBe("2 discoveries picked, 1 completed, 1 still open");
   });
 
   it("survives arguments of the wrong shape", () => {
