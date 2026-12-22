@@ -1,0 +1,49 @@
+# Case database
+
+Real, sourced case studies for FDE and product practice. Each file is one case: a problem with data points, the initiative taken, and the measured impact, with a link for every figure.
+
+Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix `telco`.
+
+## Frontmatter
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Unique case id, such as `telco-001` |
+| `title` | One-line summary |
+| `company` | Operator or business unit |
+| `industry`, `sector`, `sub_industry` | Industry metadata |
+| `keywords` | Search terms |
+| `region`, `country` | Where the case took place |
+| `year` | Year of launch or reported result; `null` when the source does not say |
+| `case_type` | Main case pattern (see below) |
+| `secondary_case_types` | Other patterns that apply |
+| `initiative_type` | `ai-automation`, `ai-assist`, `ai-network`, `analytics-ml`, `digital-transformation`, `network-modernization`, `business-model`, `org-transformation` |
+| `outcome` | `positive`, `mixed` (gains with a documented downside or reversal), `in-progress` (targets only) |
+| `source_type` | Kind of evidence, such as company press release, vendor case study, news, peer-reviewed study |
+| `sources_retrieved` | Date the sources were read |
+
+## Case types
+
+The first five follow the case patterns used in FDE interview prep (based on public material about Wonderful's forward-deployed engineer loop). The last two cover cases outside that list.
+
+| `case_type` | Pattern |
+| --- | --- |
+| `inbound-support-agent` | Standing up a voice or chat agent, or agent assist, on an inbound support channel |
+| `first-process-selection` | Choosing which process or journey to automate or fix first |
+| `localized-agent` | Building an agent for a specific language mix or local regulation |
+| `multi-model-orchestration` | Combining several models or agents: routing, fallback, cost, latency |
+| `production-quality-fix` | Fixing quality problems in a live system without major downtime |
+| `network-operations-ai` | AI in network operations: faults, alarms, energy, fraud |
+| `business-transformation` | Non-AI or broader change: business model, pricing, organization, digital |
+
+## Evidence rules
+
+- Every figure comes from a linked source; wording is paraphrased.
+- Figures a source does not publish are marked "not disclosed" rather than estimated.
+- Vendor and partner case studies are self-reported; such files carry a note.
+
+## Writing rules
+
+- Explain every product, programme, assistant or vendor name where it first appears: what it does, and for whom. "Scaled the Frag Magenta assistant" tells the reader nothing; "Frag Magenta, Telekom's customer service chatbot" does.
+- Spell out abbreviations on first use, such as RAN (radio access network).
+- When the source does not say what something does, write "not disclosed" instead of guessing.
