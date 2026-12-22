@@ -1,19 +1,22 @@
 // Turns the events of a run into what the sidebar shows.
 import type { LoopEvent, ToolCallRecord } from "@/agent/events";
-import type { PersonaName } from "@/agent/state";
+import type { AnyPersona } from "@/agent/events";
 
-export const PERSONA_LABELS: Record<PersonaName, string> = {
+export const PERSONA_LABELS: Record<AnyPersona, string> = {
   discovery: "Discovery",
   questionaire: "Questionnaire",
   analyzer: "Analyzer",
+  proposer: "Proposer",
+  assessor: "Assessor",
+  comparer: "Comparer",
 };
 
 export type Loop = { calls: ToolCallRecord[]; text: string };
 
 /** Consecutive loops of one persona. */
-export type Turn = { id: number; round: number; persona: PersonaName; loops: Loop[] };
+export type Turn = { id: number; round: number; persona: AnyPersona; loops: Loop[] };
 
-export function addEvent(turns: Turn[], event: LoopEvent): Turn[] {
+export function addEvent<S>(turns: Turn[], event: LoopEvent<S>): Turn[] {
   const last = turns.at(-1);
   if (event.type === "loopStarted") {
     // Compared by persona only: the analyzer hands over after the round number went up, and

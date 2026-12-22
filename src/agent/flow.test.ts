@@ -1,31 +1,9 @@
-import type { LLModelWrapper, Message, ToolCall } from "@anjarpw/agentic-persona";
+import type { LLModelWrapper, ToolCall } from "@anjarpw/agentic-persona";
 import { describe, expect, it } from "vitest";
+import { scriptedModel } from "@/test/scripted-model";
 import type { LoopEvent } from "./events";
 import { runAgent, type AgentOptions } from "./flow";
 import { questionsThisRound, type AgentState, type Question } from "./state";
-
-type Reply = { name: string; args: unknown } | string;
-
-/** A model that picks its reply from the "next step" message, as a real one should. */
-function scriptedModel(script: (nextStep: string, system: string) => Reply): LLModelWrapper {
-  let id = 0;
-  return {
-    invoke: async (messages: readonly Readonly<Message>[]) => {
-      const contentOf = (m?: Readonly<Message>) => (m && "content" in m ? m.content : "");
-      const reply = script(contentOf(messages.at(-1)), contentOf(messages[0]));
-      const toolCalls: ToolCall[] =
-        typeof reply === "string" ? [] : [{ ...reply, id: `call-${++id}`, role: "assistant" }];
-      return {
-        role: "assistant",
-        content: typeof reply === "string" ? reply : "",
-        toolCalls,
-        id: `reply-${id}`,
-        persona: "",
-        loop: 0,
-      };
-    },
-  };
-}
 
 /** Works on `metric` alone, and completes it in the given round. Never hands over or asks the person. */
 function metricModel(completedInRound: number): LLModelWrapper {
@@ -33,8 +11,13 @@ function metricModel(completedInRound: number): LLModelWrapper {
   let questions = 0;
   return scriptedModel((nextStep, system) => {
     if (nextStep.includes("upsert_discoveries")) {
-      if (system.includes("`metric` (completed)")) return { name: "finish_discovery", args: {} };
-      const discovery = { key: "metric", description: `Round ${round}`, weight: 0.3 };
+      if (system.includes("`metric` (completed)"))
+        return { name: "finish_discovery", args: {} };
+      const discovery = {
+        key: "metric",
+        description: `Round ${round}`,
+        weight: 0.3,
+      };
       return { name: "upsert_discoveries", args: { discoveries: [discovery] } };
     }
     if (nextStep.includes("save_questions")) {
@@ -49,7 +32,13 @@ function metricModel(completedInRound: number): LLModelWrapper {
       name: "conclude",
       args: {
         conclusions: [
-          { discoverykey: "metric", questionIds: ["q1"], conclusion: "Two minutes", weight: "high", verdict },
+          {
+            discoverykey: "metric",
+            questionIds: ["q1"],
+            conclusion: "Two minutes",
+            weight: "high",
+            verdict,
+          },
         ],
       },
     };
@@ -57,7 +46,10 @@ function metricModel(completedInRound: number): LLModelWrapper {
 }
 
 const answerAll = (state: AgentState) =>
-  questionsThisRound(state).map((q) => ({ questionId: q.id, answer: `Answer to ${q.id}` }));
+  questionsThisRound(state).map((q) => ({
+    questionId: q.id,
+    answer: `Answer to ${q.id}`,
+  }));
 
 /** Answers like the browser does: every stop is continued from a stored copy of the state. */
 async function runToEnd(options: AgentOptions) {
@@ -66,7 +58,11 @@ async function runToEnd(options: AgentOptions) {
   while (result.status === "waiting") {
     asked.push(questionsThisRound(result.state));
     const initialState: AgentState = JSON.parse(JSON.stringify(result.state));
-    result = await runAgent({ ...options, initialState, answers: answerAll(initialState) });
+    result = await runAgent({
+      ...options,
+      initialState,
+      answers: answerAll(initialState),
+    });
   }
   return { result, asked };
 }
@@ -108,7 +104,9 @@ describe("runAgent", () => {
         throw new Error("The model should not be asked");
       },
     };
-    expect(await runAgent({ ...options, model, initialState: state })).toMatchObject({
+    expect(
+      await runAgent({ ...options, model, initialState: state }),
+    ).toMatchObject({
       status: "waiting",
       state,
     });
@@ -124,11 +122,15 @@ describe("runAgent", () => {
       answers: [{ questionId: "q1", answer: "Two minutes" }],
       onEvent: (event) => events.push(event),
     });
-    const [first] = events.flatMap((e) => (e.type === "loopFinished" ? e.calls : []));
+    const [first] = events.flatMap((e) =>
+      e.type === "loopFinished" ? e.calls : [],
+    );
     expect(first).toMatchObject({
       name: "ask_human",
       result: {
-        answers: [{ questionId: "q1", question: "Question 1?", answer: "Two minutes" }],
+        answers: [
+          { questionId: "q1", question: "Question 1?", answer: "Two minutes" },
+        ],
         skipped: ["q2"],
       },
     });
@@ -139,7 +141,12 @@ describe("runAgent", () => {
     const model: LLModelWrapper = {
       invoke: async (messages, tools) => {
         const reply = await working.invoke(messages, tools);
-        const extra: ToolCall = { id: "extra", name: "ask_human", args: {}, role: "assistant" };
+        const extra: ToolCall = {
+          id: "extra",
+          name: "ask_human",
+          args: {},
+          role: "assistant",
+        };
         return { ...reply, toolCalls: [...reply.toolCalls, extra] };
       },
     };
@@ -157,20 +164,74 @@ describe("runAgent", () => {
         const request = last && "content" in last ? last.content : "";
         if (reply.toolCalls[0].name !== "save_questions") return reply;
         const template = request.match(/^\{"name":"save_questions".*$/m)?.[0];
-        const content = template?.replaceAll("FILL_IN", "Who measures it?") ?? "save_questions";
+        const content =
+          template?.replaceAll("FILL_IN", "Who measures it?") ??
+          "save_questions";
         return { ...reply, toolCalls: [], content };
       },
     };
-    const { result, asked } = await runToEnd({ model, problemStatement: "Long waits" });
+    const { result, asked } = await runToEnd({
+      model,
+      problemStatement: "Long waits",
+    });
     expect(result.status).toBe("completed");
     expect(asked[0].map((q) => q.question)).toEqual(["Who measures it?"]);
+  });
+
+  it("asks for the call as text when the server can't read the model's call", async () => {
+    const complete = metricModel(1);
+    let broke = false;
+    const model: LLModelWrapper = {
+      invoke: async (messages, tools) => {
+        const last = messages.at(-1);
+        const request = last && "content" in last ? last.content : "";
+        if (tools.length === 0) {
+          // Without tools, the model writes the template it was given, filled in.
+          const template =
+            request.match(/^\{"name":"save_questions".*$/m)?.[0] ?? "";
+          return {
+            ...(await complete.invoke(messages, tools)),
+            toolCalls: [],
+            content: template.replaceAll("FILL_IN", "Who measures it?"),
+          };
+        }
+        if (request.includes("call save_questions") && !broke) {
+          broke = true;
+          throw new Error(
+            'Ollama answered 500: {"error":"invalid character \']\' after object key:value pair"}',
+          );
+        }
+        return complete.invoke(messages, tools);
+      },
+    };
+    const { result, asked } = await runToEnd({
+      model,
+      problemStatement: "Long waits",
+    });
+    expect(broke).toBe(true);
+    expect(result.status).toBe("completed");
+    expect(asked[0].map((q) => q.question)).toEqual(["Who measures it?"]);
+  });
+
+  it("still fails on other errors from the server", async () => {
+    const model: LLModelWrapper = {
+      invoke: async () => {
+        throw new Error("Ollama answered 404: model not found");
+      },
+    };
+    await expect(
+      runAgent({ model, problemStatement: "Long waits" }),
+    ).rejects.toThrow("404");
   });
 
   it("ends when the model keeps making calls that fail", async () => {
     let calls = 0;
     const model = scriptedModel(() => {
       calls++;
-      return { name: "upsert_discoveries", args: { discoveries: [{ key: "nope" }] } };
+      return {
+        name: "upsert_discoveries",
+        args: { discoveries: [{ key: "nope" }] },
+      };
     });
     const result = await runAgent({ model, problemStatement: "Long waits" });
     expect(result.status).toBe("stuck");
@@ -183,6 +244,9 @@ describe("runAgent", () => {
       model: scriptedModel(() => "What is the problem?"),
       problemStatement: "hello",
     });
-    expect(result).toMatchObject({ status: "stopped", reply: "What is the problem?" });
+    expect(result).toMatchObject({
+      status: "stopped",
+      reply: "What is the problem?",
+    });
   });
 });

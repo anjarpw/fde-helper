@@ -82,7 +82,8 @@ export const useLlmStore = create<LlmState>()(
 
       connect: async () => {
         const attempt = ++currentAttempt;
-        const { provider, ollamaUrl, externalUrl, organization, apiKey } = get();
+        const { provider, ollamaUrl, externalUrl, organization, apiKey } =
+          get();
         if (!provider) return;
         if (provider === "external" && !apiKey.trim()) {
           set({ ...disconnected, status: "error", error: "Enter an API key." });

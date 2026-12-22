@@ -1,7 +1,13 @@
 // Keeps every run in this browser's localStorage. The server only works on a run while a
 // request is open, and gets the saved state again to continue.
 import { create } from "zustand";
-import type { RunEvent } from "@/agent/events";
+import type { AlternativesStatus } from "@/agent/alternatives/flow";
+import {
+  initialAlternativesState,
+  type AlternativesState,
+  type Limits,
+} from "@/agent/alternatives/state";
+import type { AlternativesEvent, RunEvent } from "@/agent/events";
 import type { AgentStatus } from "@/agent/flow";
 import { initialState, type AgentState, type Answer } from "@/agent/state";
 import { addEvent, type Turn } from "@/lib/run-view";
@@ -23,6 +29,17 @@ export type SavedRun = {
   turns: Turn[];
   /** Answers being written, by question id. */
   drafts: Record<string, string>;
+  /** The options proposed from this discovery, once asked for. */
+  alternatives?: AlternativesRun;
+};
+
+export type AlternativesRun = {
+  createdAt: number;
+  status: AlternativesStatus | "running" | "paused" | "failed";
+  message: string;
+  limits: Limits;
+  state: AlternativesState;
+  turns: Turn[];
 };
 
 type RunStore = {
@@ -39,6 +56,11 @@ type RunStore = {
   /** Works on the run until it ends or needs answers. Does nothing without a connected LLM. */
   proceed: (id: string, answers?: Answer[]) => Promise<void>;
   pause: (id: string) => void;
+  /** Starts proposing options for a finished discovery, from scratch. */
+  startAlternatives: (id: string, limits: Limits) => void;
+  /** Works on the options until they are compared. Does nothing without a connected LLM. */
+  proceedAlternatives: (id: string) => Promise<void>;
+  pauseAlternatives: (id: string) => void;
   remove: (id: string) => void;
   setDraft: (id: string, questionId: string, text: string) => void;
   /** Saves runs from an exported file, replacing saved runs that have the same id. */
@@ -51,8 +73,27 @@ type RunStore = {
 
 const KEY_PREFIX = "fde-helper-run:";
 
-// The requests this tab has open. Everything else about a run is in localStorage.
+// The requests this tab has open, by run id and part. Everything else is in localStorage.
 const requests = new Map<string, AbortController>();
+const discoveryKey = (id: string) => id;
+const alternativesKey = (id: string) => `${id}:alternatives`;
+const abortAll = (id: string) => {
+  requests.get(discoveryKey(id))?.abort();
+  requests.get(alternativesKey(id))?.abort();
+};
+
+/** One request that works on a part of a saved run and streams back what happened. */
+type Job<E> = {
+  key: string;
+  url: string;
+  /** Whether a run read again is still the one the request was meant for. */
+  isUnchanged: (before: SavedRun, now: SavedRun) => boolean;
+  body: (run: SavedRun) => object;
+  start: (run: SavedRun) => Partial<SavedRun>;
+  apply: (run: SavedRun, event: E) => Partial<SavedRun>;
+  isRunning: (run: SavedRun) => boolean;
+  fail: (run: SavedRun, message: string) => Partial<SavedRun>;
+};
 // Leaving the page breaks the open requests, which must not be saved as a failure: the run
 // stays "running", so that it continues when the page is opened again.
 let isLeaving = false;
@@ -94,19 +135,75 @@ export const useRunStore = create<RunStore>()((set, get) => {
     }
   };
 
-  const apply = (id: string, event: RunEvent) =>
-    update(id, (run) => {
-      switch (event.type) {
-        case "loopStarted":
-          return { turns: addEvent(run.turns, event) };
-        case "loopFinished":
-          return { turns: addEvent(run.turns, event), state: event.state };
-        case "runEnded":
-          return { status: event.status, message: event.reply };
-        case "runFailed":
-          return { status: "failed", message: event.error };
+  /** Runs a job, unless this tab already does or no LLM is connected. */
+  const runJob = async <E>(id: string, job: Job<E>) => {
+    const before = get().runs[id];
+    const llm = useLlmStore.getState();
+    const model = selectedModel(llm);
+    if (
+      !before ||
+      requests.has(job.key) ||
+      llm.status !== "connected" ||
+      !model
+    )
+      return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    requests.set(job.key, controller);
+
+    const work = async () => {
+      // Another tab may have worked on the run while this one waited for its turn.
+      const run = read(KEY_PREFIX + id) ?? before;
+      show(id, run);
+      if (!job.isUnchanged(before, run)) return;
+
+      update(id, job.start);
+      const connection =
+        llm.provider === "ollama"
+          ? { provider: "ollama", baseUrl: llm.ollamaUrl }
+          : {
+              provider: "external",
+              baseUrl: llm.externalUrl,
+              apiKey: llm.apiKey,
+              organization: llm.organization,
+            };
+      const response = await fetch(job.url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal,
+        body: JSON.stringify({ ...job.body(run), model, connection }),
+      });
+      if (!response.ok || !response.body) {
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.error ?? "This app's server didn't respond.");
       }
-    });
+      for await (const line of linesOf(response.body)) {
+        update(id, (saved) => job.apply(saved, JSON.parse(line)));
+      }
+      const after = get().runs[id];
+      if (after && job.isRunning(after)) {
+        throw new Error("The connection to this app's server was lost.");
+      }
+    };
+
+    try {
+      // One tab at a time works on a run. Browsers only offer locks on https and localhost.
+      await (navigator.locks
+        ? navigator.locks.request(KEY_PREFIX + job.key, { signal }, work)
+        : work());
+    } catch (error) {
+      if (!signal.aborted && !isLeaving) {
+        const message = error instanceof Error ? error.message : String(error);
+        update(id, (run) => job.fail(run, message));
+      }
+    } finally {
+      requests.delete(job.key);
+    }
+  };
+
+  const changeAlternatives = (id: string, change: Partial<AlternativesRun>) =>
+    update(id, (run) => withAlternatives(run, change));
 
   return {
     runs: {},
@@ -136,7 +233,11 @@ export const useRunStore = create<RunStore>()((set, get) => {
         const id = key.slice(KEY_PREFIX.length);
         const run = read(key);
         show(id, run);
-        if (!run || run.status === "paused") requests.get(id)?.abort();
+        if (!run || run.status === "paused")
+          requests.get(discoveryKey(id))?.abort();
+        if (!run?.alternatives || run.alternatives.status === "paused") {
+          requests.get(alternativesKey(id))?.abort();
+        }
       });
     },
 
@@ -157,84 +258,105 @@ export const useRunStore = create<RunStore>()((set, get) => {
       return id;
     },
 
-    proceed: async (id, answers) => {
-      const before = get().runs[id];
-      const llm = useLlmStore.getState();
-      const model = selectedModel(llm);
-      if (!before || requests.has(id) || llm.status !== "connected" || !model)
-        return;
+    proceed: (id, answers) =>
+      runJob<RunEvent>(id, {
+        key: discoveryKey(id),
+        url: "/api/agent/runs",
+        isUnchanged: (before, now) =>
+          now.status === before.status &&
+          now.state.round === before.state.round,
+        body: (run) => ({
+          problemStatement: run.problemStatement,
+          maxRounds: run.maxRounds,
+          picksPerRound: run.picksPerRound,
+          state: run.state,
+          answers,
+        }),
+        start: () => ({ status: "running", message: "" }),
+        apply: (run, event) => {
+          switch (event.type) {
+            case "loopStarted":
+              return { turns: addEvent(run.turns, event) };
+            case "loopFinished":
+              return { turns: addEvent(run.turns, event), state: event.state };
+            case "runEnded":
+              return { status: event.status, message: event.reply };
+            case "runFailed":
+              return { status: "failed", message: event.error };
+          }
+        },
+        isRunning: (run) => run.status === "running",
+        fail: (_run, message) => ({ status: "failed", message }),
+      }),
 
-      const controller = new AbortController();
-      const { signal } = controller;
-      requests.set(id, controller);
+    startAlternatives: (id, limits) => {
+      requests.get(alternativesKey(id))?.abort();
+      update(id, () => ({
+        alternatives: {
+          createdAt: Date.now(),
+          status: "running",
+          message: "",
+          limits,
+          state: initialAlternativesState,
+          turns: [],
+        },
+      }));
+    },
 
-      const work = async () => {
-        // Another tab may have worked on the run while this one waited for its turn.
-        const run = read(KEY_PREFIX + id) ?? before;
-        show(id, run);
-        if (
-          run.status !== before.status ||
-          run.state.round !== before.state.round
-        )
-          return;
+    proceedAlternatives: (id) =>
+      runJob<AlternativesEvent>(id, {
+        key: alternativesKey(id),
+        url: "/api/agent/alternatives",
+        isUnchanged: (before, now) =>
+          now.alternatives?.createdAt === before.alternatives?.createdAt &&
+          now.alternatives?.status === before.alternatives?.status,
+        body: (run) => ({
+          problemStatement: run.problemStatement,
+          discovery: run.state,
+          limits: run.alternatives?.limits,
+          state: run.alternatives?.state,
+        }),
+        start: (run) =>
+          withAlternatives(run, { status: "running", message: "" }),
+        apply: (run, event) => {
+          const turns = run.alternatives?.turns ?? [];
+          switch (event.type) {
+            case "loopStarted":
+              return withAlternatives(run, { turns: addEvent(turns, event) });
+            case "loopFinished":
+              return withAlternatives(run, {
+                turns: addEvent(turns, event),
+                state: event.state,
+              });
+            case "runEnded":
+              return withAlternatives(run, {
+                status: event.status,
+                message: event.reply,
+              });
+            case "runFailed":
+              return withAlternatives(run, {
+                status: "failed",
+                message: event.error,
+              });
+          }
+        },
+        isRunning: (run) => run.alternatives?.status === "running",
+        fail: (run, message) =>
+          withAlternatives(run, { status: "failed", message }),
+      }),
 
-        update(id, () => ({ status: "running", message: "" }));
-        const response = await fetch("/api/agent/runs", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal,
-          body: JSON.stringify({
-            problemStatement: run.problemStatement,
-            maxRounds: run.maxRounds,
-            picksPerRound: run.picksPerRound,
-            state: run.state,
-            answers,
-            model,
-            connection:
-              llm.provider === "ollama"
-                ? { provider: "ollama", baseUrl: llm.ollamaUrl }
-                : {
-                    provider: "external",
-                    baseUrl: llm.externalUrl,
-                    apiKey: llm.apiKey,
-                    organization: llm.organization,
-                  },
-          }),
-        });
-        if (!response.ok || !response.body) {
-          const body = await response.json().catch(() => null);
-          throw new Error(body?.error ?? "This app's server didn't respond.");
-        }
-        for await (const line of linesOf(response.body))
-          apply(id, JSON.parse(line));
-        if (get().runs[id]?.status === "running") {
-          throw new Error("The connection to this app's server was lost.");
-        }
-      };
-
-      try {
-        // One tab at a time works on a run. Browsers only offer locks on https and localhost.
-        await (navigator.locks
-          ? navigator.locks.request(KEY_PREFIX + id, { signal }, work)
-          : work());
-      } catch (error) {
-        if (!signal.aborted && !isLeaving) {
-          const message =
-            error instanceof Error ? error.message : String(error);
-          update(id, () => ({ status: "failed", message }));
-        }
-      } finally {
-        requests.delete(id);
-      }
+    pauseAlternatives: (id) => {
+      changeAlternatives(id, { status: "paused", message: "" });
+      requests.get(alternativesKey(id))?.abort();
     },
 
     pause: (id) => {
       update(id, () => ({ status: "paused", message: "" }));
-      requests.get(id)?.abort();
+      requests.get(discoveryKey(id))?.abort();
     },
 
     remove: (id) => {
-      requests.get(id)?.abort();
+      abortAll(id);
       localStorage.removeItem(KEY_PREFIX + id);
       show(id, null);
     },
@@ -255,7 +377,10 @@ export const useRunStore = create<RunStore>()((set, get) => {
           imported.status === "running"
             ? { ...imported, status: "paused" }
             : imported;
-        requests.get(id)?.abort();
+        if (run.alternatives?.status === "running") {
+          run.alternatives = { ...run.alternatives, status: "paused" };
+        }
+        abortAll(id);
         show(id, run);
         if (update(id, () => ({}))) {
           result[existing ? "replaced" : "saved"]++;
@@ -268,6 +393,15 @@ export const useRunStore = create<RunStore>()((set, get) => {
     },
   };
 });
+
+function withAlternatives(
+  run: SavedRun,
+  change: Partial<AlternativesRun>,
+): Partial<SavedRun> {
+  return run.alternatives
+    ? { alternatives: { ...run.alternatives, ...change } }
+    : {};
+}
 
 /** The non-empty lines of a streamed text response, as soon as each is complete. */
 async function* linesOf(

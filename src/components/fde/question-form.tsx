@@ -30,7 +30,10 @@ export function QuestionForm({ run, questions, canSend }: Props) {
       <ol className="space-y-5">
         {questions.map((q, index) => (
           <li key={q.id} className="space-y-1.5">
-            <label htmlFor={`answer-${q.id}`} className="block text-sm font-medium">
+            <label
+              htmlFor={`answer-${q.id}`}
+              className="block text-sm font-medium"
+            >
               {index + 1}. {q.question}
             </label>
             <textarea

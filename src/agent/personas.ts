@@ -1,4 +1,5 @@
-import { SWITCH_PERSONA, type Persona } from "@anjarpw/agentic-persona";
+import type { Persona } from "@anjarpw/agentic-persona";
+import { FILL_IN, type OwnCall } from "./loop";
 import { checklistKeys, readSkill } from "./skills";
 import {
   conclusionFor,
@@ -61,7 +62,10 @@ function earlierQuestions(state: AgentState): Question[] {
 function completedConclusions(state: AgentState): string[] {
   return state.discoveries
     .filter((d) => d.isCompleted)
-    .map((d) => `- \`${d.key}\` (completed): ${conclusionFor(state, d.key)?.conclusion}`);
+    .map(
+      (d) =>
+        `- \`${d.key}\` (completed): ${conclusionFor(state, d.key)?.conclusion}`,
+    );
 }
 
 /**
@@ -95,11 +99,8 @@ function describeKnown(state: AgentState): string[] {
  * The next call when there is only one possible: handing over, or asking the person.
  * The app makes it itself, so the run can't get stuck on a model that doesn't.
  */
-export function onlyPossibleCall(
-  name: string,
-  state: AgentState,
-): { name: string; args: unknown } | null {
-  if (name !== state.step) return { name: SWITCH_PERSONA, args: { persona: state.step } };
+/** The ask_human call, which the app makes once this round's questions are saved. */
+export function ownCall(_persona: string, state: AgentState): OwnCall | null {
   if (state.step === "questionaire" && questionsThisRound(state).length > 0) {
     return { name: "ask_human", args: {} };
   }
@@ -111,26 +112,36 @@ export function describeNextStep(state: AgentState): string {
   switch (state.step) {
     case "discovery": {
       const open = openDiscoveries(state).map((d) => d.key);
-      const completed = state.discoveries.filter((d) => d.isCompleted).map((d) => d.key);
-      const unused = checklistKeys().filter((key) => !state.discoveries.some((d) => d.key === key));
+      const completed = state.discoveries
+        .filter((d) => d.isCompleted)
+        .map((d) => d.key);
+      const unused = checklistKeys().filter(
+        (key) => !state.discoveries.some((d) => d.key === key),
+      );
       return [
         ...(completed.length > 0
           ? [`Completed, never pick these again: ${completed.join(", ")}.`]
           : []),
-        ...(open.length > 0 ? [`Still open, pick these again: ${open.join(", ")}.`] : []),
+        ...(open.length > 0
+          ? [`Still open, pick these again: ${open.join(", ")}.`]
+          : []),
         `New items to choose from: ${unused.join(", ") || "none"}.`,
         "",
         `Next step: call upsert_discoveries with the items for this round, or finish_discovery if nothing is left that would change the plan. ${NEW_DISCOVERY_SHAPE}`,
       ].join("\n");
     }
     case "questionaire": {
-      const targets = openDiscoveries(state).map((d) => `${d.key} ${questionTarget(state, d)}`);
+      const targets = openDiscoveries(state).map(
+        (d) => `${d.key} ${questionTarget(state, d)}`,
+      );
       const request = [
         "Next step: call save_questions once, with the questions for all open discoveries in one list, then call ask_human.",
         `Questions that should cover each discovery: ${targets.join(", ")}.`,
         "One question can count for several.",
         ...(state.questions.length > 0
-          ? ["Every question must be new and start from a gap in the open conclusions above."]
+          ? [
+              "Every question must be new and start from a gap in the open conclusions above.",
+            ]
           : []),
       ].join(" ");
       return [...describeKnown(state), request].join("\n");
@@ -142,46 +153,40 @@ export function describeNextStep(state: AgentState): string {
   }
 }
 
-/** Marks what the model has to fill in. A call that still contains it is not used. */
-export const FILL_IN = "FILL_IN";
-
-/**
- * Sent after a reply that made no call, such as only the tool's name. The same request would
- * get the same reply, so this one shows the call as JSON, which the app also reads as text.
- */
-export function describeRetry(lastReply: string, state: AgentState): string {
-  const template = {
-    discovery: () => ({
-      name: "upsert_discoveries",
-      arguments: { discoveries: [{ key: FILL_IN, description: FILL_IN, weight: 0.8 }] },
-    }),
-    questionaire: () => ({
-      name: "save_questions",
-      arguments: {
-        questions: openDiscoveries(state).map((d) => ({
-          question: FILL_IN,
-          discoveryKeys: { [d.key]: 1 },
-        })),
-      },
-    }),
-    analyzer: () => ({
-      name: "conclude",
-      arguments: {
-        conclusions: needingConclusion(state).map((d) => ({
-          discoverykey: d.key,
-          questionIds: ["q1"],
-          conclusion: FILL_IN,
-          weight: "medium",
-          verdict: "open",
-        })),
-      },
-    }),
-  }[state.step]();
-  return [
-    `Your last reply was ${JSON.stringify(lastReply.slice(0, 200))}. That is not a tool call with arguments, so nothing was saved.`,
-    `Reply with this JSON and nothing else. Replace every ${FILL_IN} with real text, and add more items to the list where needed:`,
-    JSON.stringify(template),
-  ].join("\n");
+/** The call to fill in, after a reply that made no call. */
+export function retryTemplate(state: AgentState): OwnCall {
+  switch (state.step) {
+    case "discovery":
+      return {
+        name: "upsert_discoveries",
+        args: {
+          discoveries: [{ key: FILL_IN, description: FILL_IN, weight: 0.8 }],
+        },
+      };
+    case "questionaire":
+      return {
+        name: "save_questions",
+        args: {
+          questions: openDiscoveries(state).map((d) => ({
+            question: FILL_IN,
+            discoveryKeys: { [d.key]: 1 },
+          })),
+        },
+      };
+    case "analyzer":
+      return {
+        name: "conclude",
+        args: {
+          conclusions: needingConclusion(state).map((d) => ({
+            discoverykey: d.key,
+            questionIds: ["q1"],
+            conclusion: FILL_IN,
+            weight: "medium",
+            verdict: "open",
+          })),
+        },
+      };
+  }
 }
 
 function createPersona(spec: PersonaSpec): Persona<AgentState> {
@@ -189,7 +194,13 @@ function createPersona(spec: PersonaSpec): Persona<AgentState> {
     name: spec.name,
     shortDescription: async () => spec.shortDescription,
     longDescription: async (state) =>
-      [readSkill(spec.name).trim(), "", "## This round", "", ...spec.context(state)].join("\n"),
+      [
+        readSkill(spec.name).trim(),
+        "",
+        "## This round",
+        "",
+        ...spec.context(state),
+      ].join("\n"),
     tools: spec.tools,
   };
 }
@@ -211,23 +222,32 @@ export function createPersonas(
           ...completedConclusions(state),
         ]),
       ],
-      tools: [upsertDiscoveries(checklistKeys(), picksPerRound), finishDiscovery],
+      tools: [
+        upsertDiscoveries(checklistKeys(), picksPerRound),
+        finishDiscovery,
+      ],
     },
     {
       name: "questionaire",
-      shortDescription: "switch to me to write the questions and ask the client",
+      shortDescription:
+        "switch to me to write the questions and ask the client",
       context: (state) => [
         "Open discoveries:",
-        ...listOrNone(openDiscoveries(state).map((d) => describeOpen(state, d))),
+        ...listOrNone(
+          openDiscoveries(state).map((d) => describeOpen(state, d)),
+        ),
       ],
       tools: [saveQuestions, askHumanTool(askHuman)],
     },
     {
       name: "analyzer",
-      shortDescription: "switch to me to turn the client's answers into conclusions",
+      shortDescription:
+        "switch to me to turn the client's answers into conclusions",
       context: (state) => [
         "Open discoveries:",
-        ...listOrNone(needingConclusion(state).map((d) => describeOpen(state, d))),
+        ...listOrNone(
+          needingConclusion(state).map((d) => describeOpen(state, d)),
+        ),
         "",
         "Questions and answers:",
         ...listOrNone(

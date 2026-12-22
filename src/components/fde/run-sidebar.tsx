@@ -6,34 +6,46 @@ import {
   summarize,
   type Turn,
 } from "@/lib/run-view";
-import type { SavedRun } from "@/store/run-store";
 import { muted } from "./styles";
 
+export type Activity = "working" | "waiting" | null;
+
 type Props = {
-  run: SavedRun;
+  turns: Turn[];
+  /** What the latest turn is doing. */
+  activity: Activity;
   /** How many questions wait for the person. */
-  waitingCount: number;
+  waitingCount?: number;
+  /** False for a flow without rounds. */
+  groupByRound?: boolean;
   /** The id of the open turn, or null for the overview. */
   selectedId: number | null;
   onSelect: (id: number | null) => void;
 };
 
-type Activity = "working" | "waiting" | null;
-
-export function RunSidebar({ run, waitingCount, selectedId, onSelect }: Props) {
-  const rounds = [...new Set(run.turns.map((turn) => turn.round))];
-  const activityOf = (turn: Turn): Activity => {
-    if (turn !== run.turns.at(-1)) return null;
-    if (run.status === "waiting") return "waiting";
-    return run.status === "running" ? "working" : null;
-  };
+export function RunSidebar({
+  turns,
+  activity,
+  waitingCount = 0,
+  groupByRound = true,
+  selectedId,
+  onSelect,
+}: Props) {
+  const rounds = groupByRound
+    ? [...new Set(turns.map((turn) => turn.round))]
+    : [null];
+  const activityOf = (turn: Turn): Activity =>
+    turn === turns.at(-1) ? activity : null;
 
   return (
     <nav
       aria-label="Agent activity"
       className="border-b border-zinc-200 p-3 max-md:max-h-[40dvh] max-md:overflow-y-auto md:sticky md:top-0 md:h-dvh md:overflow-y-auto md:border-r md:border-b-0 dark:border-zinc-800"
     >
-      <SidebarItem isSelected={selectedId === null} onClick={() => onSelect(null)}>
+      <SidebarItem
+        isSelected={selectedId === null}
+        onClick={() => onSelect(null)}
+      >
         <span className="block font-medium">Overview</span>
         {waitingCount > 0 && (
           <span className="block text-xs font-medium text-amber-700 dark:text-amber-400">
@@ -43,11 +55,15 @@ export function RunSidebar({ run, waitingCount, selectedId, onSelect }: Props) {
       </SidebarItem>
 
       {rounds.map((round) => (
-        <section key={round} className="mt-4">
-          <h2 className={`px-3 pb-1 text-xs font-medium ${muted}`}>Round {round}</h2>
+        <section key={round ?? "all"} className="mt-4">
+          {round !== null && (
+            <h2 className={`px-3 pb-1 text-xs font-medium ${muted}`}>
+              Round {round}
+            </h2>
+          )}
           <ol className="space-y-0.5">
-            {run.turns
-              .filter((turn) => turn.round === round)
+            {turns
+              .filter((turn) => round === null || turn.round === round)
               .map((turn) => (
                 <li key={turn.id}>
                   <SidebarItem
@@ -82,7 +98,9 @@ function TurnLabel({ turn, activity }: { turn: Turn; activity: Activity }) {
           <span
             aria-hidden
             className={`size-1.5 rounded-full ${
-              activity === "working" ? "animate-pulse bg-blue-600" : "bg-amber-500"
+              activity === "working"
+                ? "animate-pulse bg-blue-600"
+                : "bg-amber-500"
             }`}
           />
           {activity === "working" ? "Working…" : "Waiting for your answers"}

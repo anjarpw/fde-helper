@@ -1,5 +1,9 @@
 // The file that discoveries are exported to and imported from.
 import { z } from "zod";
+import {
+  alternativesStateSchema,
+  limitsSchema,
+} from "@/agent/alternatives/state-schema";
 import { agentStateSchema } from "@/agent/state-schema";
 import type { SavedRun } from "./run-store";
 
@@ -9,7 +13,14 @@ const VERSION = 1;
 const turnSchema = z.object({
   id: z.number(),
   round: z.number(),
-  persona: z.enum(["discovery", "questionaire", "analyzer"]),
+  persona: z.enum([
+    "discovery",
+    "questionaire",
+    "analyzer",
+    "proposer",
+    "assessor",
+    "comparer",
+  ]),
   loops: z.array(
     z.object({
       calls: z.array(
@@ -24,6 +35,22 @@ const turnSchema = z.object({
       text: z.string(),
     }),
   ),
+});
+
+const alternativesRunSchema = z.object({
+  createdAt: z.number(),
+  status: z.enum([
+    "running",
+    "paused",
+    "failed",
+    "completed",
+    "stopped",
+    "stuck",
+  ]),
+  message: z.string(),
+  limits: limitsSchema,
+  state: alternativesStateSchema,
+  turns: z.array(turnSchema),
 });
 
 const savedRunSchema: z.ZodType<SavedRun> = z.object({
@@ -46,6 +73,7 @@ const savedRunSchema: z.ZodType<SavedRun> = z.object({
   state: agentStateSchema,
   turns: z.array(turnSchema),
   drafts: z.record(z.string(), z.string()),
+  alternatives: alternativesRunSchema.optional(),
 });
 
 const runFileSchema = z.object({

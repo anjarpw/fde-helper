@@ -68,7 +68,10 @@ it("reports why a connection failed", async () => {
   listOllamaModels.mockRejectedValue(new Error("not running"));
   const store = await loadStore();
   await store.getState().selectProvider("ollama");
-  expect(store.getState()).toMatchObject({ status: "error", error: "not running" });
+  expect(store.getState()).toMatchObject({
+    status: "error",
+    error: "not running",
+  });
 });
 
 it("drops the connection when its settings change", async () => {
@@ -98,7 +101,10 @@ it("reconnects with the same model after a refresh", async () => {
   await first.getState().selectProvider("ollama");
   first.getState().selectModel("b");
   const second = await loadStore();
-  expect(second.getState()).toMatchObject({ status: "connected", ollamaModel: "b" });
+  expect(second.getState()).toMatchObject({
+    status: "connected",
+    ollamaModel: "b",
+  });
 });
 
 it("clears a remembered model the server no longer has", async () => {

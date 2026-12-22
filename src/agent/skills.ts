@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { PersonaName } from "./state";
+import type { AnyPersona } from "./events";
 
-export function readSkill(name: PersonaName): string {
+export function readSkill(name: AnyPersona): string {
   return readFileSync(join(process.cwd(), "src/agent/skills", `${name}.md`), "utf8");
 }
 

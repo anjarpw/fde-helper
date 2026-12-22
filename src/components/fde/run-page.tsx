@@ -17,7 +17,9 @@ const CAN_CONTINUE: RunStatus[] = ["paused", "failed", "stopped", "stuck"];
 export function RunPage({ runId }: { runId: string }) {
   const { restored, restore, proceed } = useRunStore();
   const run = useRunStore((store) => store.runs[runId]);
-  const isReady = useLlmStore((llm) => llm.status === "connected" && selectedModel(llm) !== null);
+  const isReady = useLlmStore(
+    (llm) => llm.status === "connected" && selectedModel(llm) !== null,
+  );
 
   useEffect(() => restore(), [restore]);
 
@@ -33,8 +35,8 @@ export function RunPage({ runId }: { runId: string }) {
       <main className="mx-auto w-full max-w-xl space-y-4 px-4 py-12">
         <h1 className="text-2xl font-semibold">Discovery not found</h1>
         <p className="text-sm">
-          Discoveries are saved in the browser they were started in. This one was deleted, or
-          started somewhere else.
+          Discoveries are saved in the browser they were started in. This one
+          was deleted, or started somewhere else.
         </p>
         <Link href="/fde" className={`inline-block ${primaryButton}`}>
           New discovery
@@ -47,16 +49,26 @@ export function RunPage({ runId }: { runId: string }) {
 
 function RunDetails({ run, isReady }: { run: SavedRun; isReady: boolean }) {
   const { isStorageFull, proceed, pause } = useRunStore();
-  const isConnecting = useLlmStore((llm) => !llm.restored || llm.status === "connecting");
+  const isConnecting = useLlmStore(
+    (llm) => !llm.restored || llm.status === "connecting",
+  );
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const selected = run.turns.find((turn) => turn.id === selectedId);
-  const questions = run.status === "waiting" ? questionsThisRound(run.state) : [];
+  const questions =
+    run.status === "waiting" ? questionsThisRound(run.state) : [];
   const hasEnded = run.status === "completed" || run.status === "roundLimit";
 
   return (
     <div className="md:grid md:grid-cols-[18rem_minmax(0,1fr)]">
       <RunSidebar
-        run={run}
+        turns={run.turns}
+        activity={
+          run.status === "waiting"
+            ? "waiting"
+            : run.status === "running"
+              ? "working"
+              : null
+        }
         waitingCount={questions.length}
         selectedId={selectedId}
         onSelect={(id) => {
@@ -73,7 +85,11 @@ function RunDetails({ run, isReady }: { run: SavedRun; isReady: boolean }) {
             </p>
           </div>
           {run.status === "running" && (
-            <button type="button" className={secondaryButton} onClick={() => pause(run.id)}>
+            <button
+              type="button"
+              className={secondaryButton}
+              onClick={() => pause(run.id)}
+            >
               Pause
             </button>
           )}
@@ -88,9 +104,21 @@ function RunDetails({ run, isReady }: { run: SavedRun; isReady: boolean }) {
             </button>
           )}
           {hasEnded && (
-            <Link href="/fde" className={primaryButton}>
-              New discovery
-            </Link>
+            <div className="flex shrink-0 flex-wrap justify-end gap-2">
+              <Link href="/fde" className={secondaryButton}>
+                New discovery
+              </Link>
+              {run.state.conclusions.length > 0 && (
+                <Link
+                  href={`/fde/${run.id}/alternatives`}
+                  className={primaryButton}
+                >
+                  {run.alternatives
+                    ? "View alternatives"
+                    : "Propose alternatives"}
+                </Link>
+              )}
+            </div>
           )}
         </div>
 
@@ -105,8 +133,8 @@ function RunDetails({ run, isReady }: { run: SavedRun; isReady: boolean }) {
         )}
         {isStorageFull && (
           <p role="alert" className={errorText}>
-            This browser&apos;s storage is full, so the latest changes are not saved. Delete old
-            discoveries on the{" "}
+            This browser&apos;s storage is full, so the latest changes are not
+            saved. Delete old discoveries on the{" "}
             <Link href="/fde" className="underline underline-offset-4">
               start page
             </Link>
@@ -122,14 +150,19 @@ function RunDetails({ run, isReady }: { run: SavedRun; isReady: boolean }) {
               <h2 id="problem-title" className="text-sm font-medium">
                 Problem statement
               </h2>
-              <p className={`text-sm whitespace-pre-wrap wrap-anywhere ${muted}`}>
+              <p
+                className={`text-sm whitespace-pre-wrap wrap-anywhere ${muted}`}
+              >
                 {run.problemStatement}
               </p>
             </section>
             {questions.length > 0 && (
               <QuestionForm run={run} questions={questions} canSend={isReady} />
             )}
-            <Findings discoveries={run.state.discoveries} conclusions={run.state.conclusions} />
+            <Findings
+              discoveries={run.state.discoveries}
+              conclusions={run.state.conclusions}
+            />
           </div>
         )}
       </main>
@@ -137,7 +170,13 @@ function RunDetails({ run, isReady }: { run: SavedRun; isReady: boolean }) {
   );
 }
 
-function describeStatus({ status, message, state, turns, maxRounds }: SavedRun): string {
+function describeStatus({
+  status,
+  message,
+  state,
+  turns,
+  maxRounds,
+}: SavedRun): string {
   switch (status) {
     case "running": {
       const turn = turns.at(-1);

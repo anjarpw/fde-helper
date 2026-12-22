@@ -17,7 +17,9 @@ export function TurnDetail({ turn }: { turn: Turn }) {
             {text && (
               <div className="space-y-1.5">
                 <h3 className="text-sm font-medium">The model said</h3>
-                <p className="text-sm whitespace-pre-wrap wrap-anywhere">{text}</p>
+                <p className="text-sm whitespace-pre-wrap wrap-anywhere">
+                  {text}
+                </p>
               </div>
             )}
             {calls.map((call) => (
