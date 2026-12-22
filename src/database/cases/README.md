@@ -2,7 +2,7 @@
 
 Real, sourced case studies for FDE and product practice. Each file is one case: a problem with data points, the initiative taken, and the measured impact, with a link for every figure.
 
-Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix `telco`; banking, insurance, payments and lending use `banking`.
+Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix `telco`; banking, insurance, payments and lending use `banking`; electricity, gas, oil and charging use `energy`.
 
 ## Frontmatter
 
@@ -34,7 +34,7 @@ The first five follow the case patterns used in FDE interview prep (based on pub
 | `localized-agent` | Building an agent for a specific language mix or local regulation |
 | `multi-model-orchestration` | Combining several models or agents: routing, fallback, cost, latency |
 | `production-quality-fix` | Fixing quality problems in a live system without major downtime |
-| `network-operations-ai` | AI in network operations: faults, alarms, energy, fraud |
+| `network-operations-ai` | AI in telecom networks, power grids and energy plants: faults, alarms, maintenance, energy, fraud |
 | `risk-and-credit-ai` | AI in risk decisions: fraud, money laundering, identity checks and lending |
 | `business-transformation` | Non-AI or broader change: business model, pricing, organization, digital |
 
