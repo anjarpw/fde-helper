@@ -2,7 +2,7 @@
 
 Real, sourced case studies for FDE and product practice. Each file is one case: a problem with data points, the initiative taken, and the measured impact, with a link for every figure.
 
-Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix `telco`; banking, insurance, payments and lending use `banking`; electricity, gas, oil and charging use `energy`.
+Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix `telco`; banking, insurance, payments and lending use `banking`; electricity, gas, oil and charging use `energy`; hospitals, clinics and public health use `health`.
 
 ## Frontmatter
 
@@ -25,7 +25,7 @@ Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix
 
 ## Case types
 
-The first five follow the case patterns used in FDE interview prep (based on public material about Wonderful's forward-deployed engineer loop). The last three cover cases outside that list.
+The first five follow the case patterns used in FDE interview prep (based on public material about Wonderful's forward-deployed engineer loop). The last four cover cases outside that list.
 
 | `case_type` | Pattern |
 | --- | --- |
@@ -36,6 +36,7 @@ The first five follow the case patterns used in FDE interview prep (based on pub
 | `production-quality-fix` | Fixing quality problems in a live system without major downtime |
 | `network-operations-ai` | AI in telecom networks, power grids and energy plants: faults, alarms, maintenance, energy, fraud |
 | `risk-and-credit-ai` | AI in risk decisions: fraud, money laundering, identity checks and lending |
+| `clinical-decision-ai` | AI that helps clinicians detect or judge: screening, early warning, triage of scans and patients |
 | `business-transformation` | Non-AI or broader change: business model, pricing, organization, digital |
 
 ## Evidence rules
