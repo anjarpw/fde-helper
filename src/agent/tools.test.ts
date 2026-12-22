@@ -110,7 +110,10 @@ describe("ask_human", () => {
     const result = await tool.run({}, state);
     expect(result.state.answers).toEqual([{ questionId: "q1", answer: 0 }]);
     expect(result.state.step).toBe("analyzer");
-    expect(result.output).toEqual({ answered: 1, skipped: 2 });
+    expect(result.output).toEqual({
+      answers: [{ questionId: "q1", question: "q1", answer: 0 }],
+      skipped: ["q2", "q3"],
+    });
   });
 
   it("does not bother the person before there are enough questions", async () => {

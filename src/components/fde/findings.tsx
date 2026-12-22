@@ -1,0 +1,48 @@
+import type { Conclusion, Discovery } from "@/agent/state";
+import { muted } from "./styles";
+
+type Props = { discoveries: Discovery[]; conclusions: Conclusion[] };
+
+export function Findings({ discoveries, conclusions }: Props) {
+  if (discoveries.length === 0) return null;
+  const byWeight = [...discoveries].sort((a, b) => b.weight - a.weight);
+  const completed = discoveries.filter((d) => d.isCompleted).length;
+  return (
+    <section aria-labelledby="findings-title" className="space-y-3">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="findings-title" className="text-lg font-medium">
+          Discoveries
+        </h2>
+        <span className={`text-sm tabular-nums ${muted}`}>
+          {completed} of {discoveries.length} completed
+        </span>
+      </div>
+      <ul className="divide-y divide-zinc-200 border-y border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        {byWeight.map((d) => {
+          const conclusion = conclusions.find((c) => c.discoverykey === d.key);
+          return (
+            <li key={d.key} className="space-y-1 py-3 text-sm">
+              <div className="flex items-baseline justify-between gap-4">
+                <h3 className="font-mono font-medium">{d.key}</h3>
+                <span
+                  className={`text-xs ${
+                    d.isCompleted ? "font-medium text-emerald-700 dark:text-emerald-400" : muted
+                  }`}
+                >
+                  {d.isCompleted ? "Completed" : "Open"}
+                </span>
+              </div>
+              <p className={muted}>{d.description}</p>
+              {conclusion && (
+                <p>
+                  {conclusion.conclusion}{" "}
+                  <span className={muted}>({conclusion.weight} certainty)</span>
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

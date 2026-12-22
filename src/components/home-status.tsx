@@ -10,7 +10,16 @@ export function HomeStatus() {
 
   // Wait for the saved connection, so the prompt doesn't flash on every load.
   if (!restored || status === "connecting") return null;
-  if (status === "connected" && model) return <p>Ready to use {model}.</p>;
+  if (status === "connected" && model) {
+    return (
+      <p>
+        Ready to use {model}.{" "}
+        <Link href="/fde" className="underline underline-offset-4">
+          Start a discovery
+        </Link>
+      </p>
+    );
+  }
 
   return (
     <p>

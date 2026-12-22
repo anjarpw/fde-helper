@@ -205,7 +205,13 @@ export function askHumanTool(askHuman: AskHuman) {
       };
       return {
         state: next,
-        output: { answered: answers.length, skipped: asked.length - answers.length },
+        output: {
+          answers: asked.flatMap(({ id, question }) => {
+            const answer = answers.find((a) => a.questionId === id)?.answer;
+            return answer === undefined ? [] : [{ questionId: id, question, answer }];
+          }),
+          skipped: ids.filter((id) => !answers.some((a) => a.questionId === id)),
+        },
       };
     },
   );
