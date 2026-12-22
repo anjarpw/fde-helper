@@ -22,17 +22,26 @@ sources_retrieved: 2026-12-23
 ## Problem statement
 
 - Customer demands took too long to resolve in the call centre
-- Baseline volumes and handling times were not disclosed
+- Some customers in debt needed a way to agree a payment plan
 
 ## Initiative
 
-Built on its TAIS virtual assistant (text and voice) with a generative AI copilot for agents (TIM AI-X), AI agents in the call centre, and a WhatsApp assistant for collections.
+Several AI tools, for customers, staff and the network:
+
+- **TAIS**: TIM's virtual assistant, which answers customers by text and voice and passes them to a person when needed.
+- **Agentes de Contas** (Portuguese for "account agents"): AI agents that handle account and billing requests, about 154,000 interactions a month.
+- **TIM AI-X**: a copilot that helps human agents while they serve customers.
+- **WhatsApp negotiation agent**: offers customers in debt a personal payment plan by PIX (Brazil's instant payment system), card or instalments. It has reached more than 2 million customers.
+- **Predictive maintenance**: AI that spots likely failures at network sites before they happen.
+
+Not disclosed: who built the account agents, baselines, and how often a person has to step in.
 
 ## Impact
 
-- Time to resolve customer demands down 86% with AI agents
-- Copilot trial: average handling time down 8% and NPS up 10 percentage points
+- Time to resolve customer requests down 86% with the account agents
+- Copilot trial: average handling time down 8% and NPS (Net Promoter Score, how likely customers are to recommend the company) up 10 percentage points
 - WhatsApp collections assistant: recovery up 7.7 percentage points
+- About 93% of failures avoided on average at monitored network sites
 
 ## Case type
 

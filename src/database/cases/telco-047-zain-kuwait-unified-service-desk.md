@@ -21,17 +21,26 @@ sources_retrieved: 2026-12-23
 
 ## Problem statement
 
-- Agents navigated various screens to find customer details during calls
-- Wide-area issues were spotted late and routed manually to IT, the NOC or vendors
+- Agents had to go through various screens to find customer details, which slowed service
+- A business administration process took up to ten days
 
 ## Initiative
 
-Deployed BMC Helix Customer Service Management for omnichannel support, with a global-case feature that predicts wide-area issues and auto-assigns them for resolution.
+One service system on top of the existing ones:
+
+- **BMC Helix Customer Service Management**: customer-service software from BMC, a business software vendor. It gives agents one full view of the customer across all channels, through 30 connections to Zain's core systems.
+- **Urgent assistance script**: guides agents to collect the right details at first contact.
+- **Global case feature**: predicts issues that may affect many customers and assigns them automatically to IT, the network operations centre or a vendor.
+- **Dashboards**: show agent performance and give reports to management.
+
+Not disclosed: dates, baselines, and how often the global case feature is used.
 
 ## Impact
 
 - Agent efficiency up 21%, with shorter service times
 - Separately, an AI solution on Zain's 5G-Advanced network improved key customer experience indicators by up to 60%
+- First-call resolution up by more than 25%
+- The administration process cut from up to ten days to a matter of hours
 
 ## Case type
 
@@ -45,7 +54,7 @@ Deployed BMC Helix Customer Service Management for omnichannel support, with a g
 
 ## Sources
 
-- [BMC customer story: Zain](https://www.bmc.com/customers/zain.html)
+- [BMC customer story: Zain](https://www.helixops.ai/customers/zain.html)
 - [Kuwait Times: Zain Kuwait AI on 5G-Advanced](https://kuwaittimes.com/article/52492/top-stories/zain-kuwait-first-in-mena-to-launch-ai-powered-innovation-on-its-5g-advanced-network/)
 
 _Some figures come from a vendor or partner case study and are self-reported._

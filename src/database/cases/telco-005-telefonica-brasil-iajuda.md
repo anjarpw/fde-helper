@@ -26,11 +26,18 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Launched the I.Ajuda initiative in 2023, adding Azure OpenAI Service and Document Intelligence to the digital call-center assistant and chatbot so agents get AI-generated insights during calls.
+A generative AI upgrade to the tools call-centre agents already used:
+
+- **Aura**: the earlier AI assistant, launched in 2018, which gave agents insights but only for problems defined in advance. Not disclosed: whether it was replaced or merged into I.Ajuda.
+- **I.Ajuda** (a play on "IA", Portuguese for AI, and "ajuda", help): launched in 2023. It works out what a customer's question is about and drafts an answer for the agent. About 23,000 agents use it, for roughly 5.3 million questions a month.
+- **Azure OpenAI Service**: Microsoft's hosted service for OpenAI models, which generates the answers.
+- **Azure AI Document Intelligence**: Microsoft's tool for pulling organised data out of documents, used here to store information from customer interactions.
+
+Not disclosed: how agents check or override the suggestions, and error rates.
 
 ## Impact
 
-- Average handling time for individual customers down 9%
+- Average handling time down 9% for individual customers and 4% for business customers; baselines are not disclosed
 
 ## Case type
 

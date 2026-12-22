@@ -26,7 +26,14 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Modernized SAS analytics and used machine learning and predictive NPS models to personalize call scripts and social media responses in real time. In 2025 Rogers ended an outsourced care contract and leaned further on digital and AI support.
+Analytics first; a separate move towards digital support came later:
+
+- **SAS analytics**: software from SAS, a data-analysis vendor, used to see each customer's journey across mobile, internet, cable and landline.
+- **Predictive NPS models** (NPS is Net Promoter Score, a measure of how likely customers are to recommend a company): machine-learning models that estimate each customer's score before anyone asks. They are used to adapt call scripts and social media replies in real time.
+- **Anna**: Rogers' virtual assistant for customer support, which may use generative AI.
+- **Foundever contract**: Foundever ran part of Rogers' customer service. Rogers ended the contract in 2025 as it shifted towards digital tools. Rogers said it was not moving away from human support.
+
+Not disclosed: when the analytics work took place, and the number of complaints before it.
 
 ## Impact
 
@@ -48,5 +55,6 @@ Modernized SAS analytics and used machine learning and predictive NPS models to 
 - [CaseStudies.com summary: Rogers and SAS](https://www.casestudies.com/company/sas/case-study/use-of-analytics-helped-cut-customer-complaints-in-half)
 - [iAsk.ca: Rogers cuts outsourced customer service jobs](https://www.iask.ca/news/4eef6a8bf88f02ba55ee82b2f45e7373/rogers-cuts-hundreds-of-outsourced-customer-service-jobs-as-telecom-boosts-digital-support)
 - [MobileSyrup: former Rogers workers on the shift](https://mobilesyrup.com/2025/07/14/former-rogers-workers-inside-look-call-centres-layoffs/)
+- [Rogers: customer support AI use](https://www.rogers.com/support/terms/customer-support-ai-use-at-rogers)
 
 _Some figures come from a vendor or partner case study and are self-reported._

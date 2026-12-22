@@ -21,13 +21,19 @@ sources_retrieved: 2026-12-23
 
 ## Problem statement
 
-- Agents had to read dense, text-heavy CRM history before helping a customer
+- Agents had to read dense, text-heavy CRM (customer database) history before helping a customer
 - New agents often had to ask busy managers for help finding answers
 - Too many customers needed a follow-up contact to resolve an issue
 
 ## Initiative
 
-Built two in-house tools on Azure OpenAI: One Sentence Summary (piloted with 100 agents in 2023) and Ask Telstra knowledge search (200 frontline staff). After the pilots, both rolled out to all contact centre and store teams in 2024.
+Two in-house tools for contact-centre and store staff, tested small and then rolled out in 2024:
+
+- **One Sentence Summary**: turns a customer's recent notes, contacts and transactions into a short summary, so staff understand the history at a glance. It was tested by 100 agents in 2023.
+- **Ask Telstra**: a search tool that answers staff questions from Telstra's internal knowledge base. It started with 200 frontline staff in late 2023.
+- **Azure OpenAI Service**: Microsoft's hosted service for OpenAI models, which both tools are built on.
+
+Not checked: how staff verify the AI's answers.
 
 ## Impact
 

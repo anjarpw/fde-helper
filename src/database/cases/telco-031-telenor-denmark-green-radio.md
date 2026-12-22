@@ -22,12 +22,17 @@ sources_retrieved: 2026-12-23
 ## Problem statement
 
 - Telenor aims to be carbon neutral in the Nordics by 2030, and network energy is a large share of its footprint
-- Mobile sites ran at full capacity even when demand was low
+- Mobile sites do not need to run at full capacity at all times, but Denmark had struggled for years to turn that into savings
 - In some markets, energy spend was 30% to 35% higher than the active network needed
 
 ## Initiative
 
-Built 'Green Radio', an AI algorithm that predicts traffic and puts radio components into sleep mode during quiet periods, and later tested an agentic AI controller with Ericsson.
+One AI project in live networks, and one later experiment:
+
+- **Green Radio**: Telenor's own AI algorithm for the radio network. It switches parts of a mobile site into sleep mode (a low-power state) when few people are using it. It was first tested in Denmark, then in other Telenor countries.
+- **Agentic AI for radio control**: a proof of concept with Ericsson, the network equipment maker. An AI agent learns when to save power by trying settings and watching the effect. It was tested only in a simulation.
+
+Not checked: how widely Green Radio runs today.
 
 ## Impact
 

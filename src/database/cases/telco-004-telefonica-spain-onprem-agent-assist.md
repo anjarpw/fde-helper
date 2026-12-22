@@ -5,7 +5,7 @@ company: "Telefonica Spain (Movistar)"
 industry: Telecommunications
 sector: Information and communication
 sub_industry: "Mobile and fixed"
-keywords: ["telecommunications", "agent assist", "small language models", "on-premises", "cost"]
+keywords: ["telecommunications", "agent assist", "small language models", "on-premises", "GPU"]
 region: "Europe"
 country: "Spain"
 year: null
@@ -22,16 +22,21 @@ sources_retrieved: 2026-12-23
 ## Problem statement
 
 - More than 8,000 customer-service agents needed AI assistance
-- Running large models for that many agents was costly, and data had to stay on Telefonica's own infrastructure
+- Large models were too costly to run at this scale, and customer data could not be sent to outside cloud services, so Telefonica was limited to small pilots
 
 ## Initiative
 
-Deployed compressed, high-performing models from Multiverse Computing that run entirely on Telefonica's infrastructure, giving agents AI-assisted support under the 'Movistar por ti' programme.
+AI help for contact-centre agents that runs on Telefonica's own servers:
+
+- **Agent assist**: gives customer-service agents faster, AI-supported help while they serve customers. Not disclosed: which tasks it helps with.
+- **Compressed models**: smaller versions of two open models, Llama 3.1 8B and Llama 3.3 70B, made by Multiverse Computing, a company that shrinks AI models so they need less hardware. Not disclosed: how they were compressed, and which model does which job.
+- **Movistar por ti** (Spanish for "Movistar for you"): the customer-care programme of Movistar, Telefonica's consumer brand, which this work belongs to.
 
 ## Impact
 
-- Infrastructure costs for the AI support reduced by 72%
-- AI assistance extended to more than 8,000 customer-service agents
+- 72% fewer GPUs (the processors that run AI models) needed; the vendor headlines this as a 72% infrastructure cost cut
+- More than 8,000 customer-service agents served
+- Twice the throughput and 75% less energy per query; baselines are not disclosed
 
 ## Case type
 

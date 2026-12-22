@@ -26,7 +26,13 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Started building an end-to-end cloud-native, virtualized open RAN network in April 2019, launched 4G in April 2020 and 5G in September 2020, and later added an AI-powered RAN intelligent controller.
+A mobile network built from scratch with software on standard servers:
+
+- **Open RAN** (RAN is the radio access network: the cell sites and antennas that phones connect to): uses parts from different suppliers that work together, instead of one supplier's closed equipment.
+- **Cloud-native network**: network functions run as software in the cloud rather than on dedicated hardware. Building started in April 2019; 4G launched in April 2020 and 5G in September 2020.
+- **RAN Intelligent Controller (RIC)**: a later addition from Rakuten Symphony, Rakuten's telecom software company. It uses AI to tune the radio network and save energy.
+
+Not checked: how the 40% and 30% cost savings below were calculated.
 
 ## Impact
 

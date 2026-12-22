@@ -22,11 +22,18 @@ sources_retrieved: 2026-12-23
 ## Problem statement
 
 - Ryze, Banglalink's digital brand, targets millions of young users who expect fully digital service
-- Users write in English, Bengali and 'Banglish' (Bengali in Roman script), which traditional bots handle poorly
+- Users write in English, Bengali and "Banglish" (Bengali in Roman script), so an assistant has to understand all three
 
 ## Initiative
 
-Launched REN, a Gemini-powered assistant that handles balance checks, package purchases, bill payments and SIM services in all three language forms.
+One assistant for one digital brand:
+
+- **Ryze**: Banglalink's digital brand for young users.
+- **REN**: Ryze's AI assistant. It answers in English, Bengali and "Banglish", and handles balance checks, package purchases, bill payments and SIM services. It passes a conversation to a person when needed.
+- **Gemini**: Google's language models, which REN is built on.
+- **Riafy Technologies**: the Indian Google Cloud partner whose AI platform, tuned from Gemini, powers REN.
+
+Not disclosed: launch date, which channels REN runs on, and how accurate it is in each language.
 
 ## Impact
 

@@ -21,18 +21,23 @@ sources_retrieved: 2026-12-23
 
 ## Problem statement
 
-- TOBi ran on an older platform version and its resolution rate was stuck at about 35%
+- TOBi, Vodafone Ireland's virtual assistant, ran on an older platform version, and its resolution rate was stuck at 35%
 - Containment targets set for the assistant were getting harder to reach
 - Many customer utterances were misunderstood by the intent model
 
 ## Initiative
 
-Redeployed TOBi on IBM watsonx Assistant with retrieval-augmented generation grounded in Vodafone Ireland's own content, and rebuilt every conversational journey during the migration.
+A rebuild of one assistant on a newer platform:
+
+- **TOBi**: Vodafone's virtual assistant for customer questions. Every conversational journey (the scripted path for one type of request) was rebuilt during the move. Not disclosed: which channels it runs on, and how it hands over to a person.
+- **IBM watsonx Assistant**: IBM's platform for building chat and voice assistants, which now runs TOBi. Its newer language-understanding engine needs less training data to recognise what a customer wants.
+- **Retrieval-augmented generation (RAG)**: a large language model that writes answers from Vodafone Ireland's own content instead of from general knowledge. Not disclosed: which model.
+- **IBM Technology Expert Labs**: the IBM services team that did the work with Vodafone's own team.
 
 ## Impact
 
 - New conversational journeys built 3 times faster
-- Containment up by as much as 20% in some areas
+- Containment (contacts finished without a human) up by as much as 20% in some areas; the baseline is not disclosed
 - 80% fewer misunderstood customer utterances, despite less NLU training data
 
 ## Case type

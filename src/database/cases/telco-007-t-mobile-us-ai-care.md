@@ -22,11 +22,15 @@ sources_retrieved: 2026-12-23
 ## Problem statement
 
 - Customers contacted care about 7 times per account (Q4 2021)
-- Care relied on large teams of human experts for routine requests
+- T-Mobile wanted far fewer of those contacts to need a person
 
 ## Initiative
 
-Set a target to reduce human-handled care calls by 75% by end-2027, using voice AI on inbound calls, the T-Life app for digital service, and IntentCX, an AI decisioning platform built with OpenAI.
+A target to cut human-handled care calls by 75% by the end of 2027, pursued through three tools:
+
+- **Voice AI**: answers customer service calls and now picks up about half of them. Not checked: which requests it can complete, and when it passes to a person.
+- **T-Life**: T-Mobile's customer app, used for digital sales and service such as upgrades and line activations.
+- **IntentCX**: a decision platform built with OpenAI. It uses customer data to work out what a customer needs, gives care staff tailored answers, and handles some interactions itself.
 
 ## Impact
 

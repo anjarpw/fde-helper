@@ -26,7 +26,14 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Launched the AI Optus Assistant in the My Optus app and web messaging, partnered with Google Cloud Contact Center AI, and later added a generative AI Concierge chatbot.
+Automation added step by step across channels:
+
+- **Optus Assistant**: the AI chatbot in the My Optus app and in web messaging. It answers questions such as billing and network status.
+- **Google Cloud Contact Center AI**: Google's customer-service AI, used from 2021 to understand calls and send them to the right team.
+- **AI Concierge**: a newer chatbot that uses Google's generative AI.
+- **Expert AI**: helps human agents by analysing live conversations and suggesting the next step. Launched in July 2025.
+
+Not checked: when the bots hand over to a person.
 
 ## Impact
 
@@ -52,3 +59,4 @@ Launched the AI Optus Assistant in the My Optus app and web messaging, partnered
 - [Information Age: Telstra and Optus on AI](https://ia.acs.org.au/article/2025/what-ai-means-for-telstra-and-optus-workers--customers.html)
 - [iTnews: State of AI report, telco](https://www.itnews.com.au/feature/state-of-ai-report-telco-611515)
 - [Marketing Mag: Optus AI chatbot case study](https://www.marketingmag.com.au/hubs-c/opinion-case-study-using-ai-led-chat-bots-to-engage-with-customers/)
+- [TelcoNews: Optus launches Expert AI, Jul 2025](https://telconews.com.au/story/optus-launches-expert-ai-to-boost-frontline-customer-service)

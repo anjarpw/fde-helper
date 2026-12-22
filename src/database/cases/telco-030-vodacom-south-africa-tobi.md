@@ -21,12 +21,16 @@ sources_retrieved: 2026-12-23
 
 ## Problem statement
 
-- Data usage was one of customers' biggest pain points and a major reason to call
-- Call volumes kept operating costs high
+- Data usage was one of customers' biggest pain points
+- Baseline call volumes and costs were not checked in the full report
 
 ## Initiative
 
-Deployed the TOBi chatbot (including in local languages such as isiZulu), a detailed data-usage breakdown, and voice biometrics to verify callers.
+Three self-service and security tools:
+
+- **TOBi**: the customer-service chatbot Vodacom shares with its parent, Vodafone. Microsoft describes a Zulu-language version as the next step. Not checked: whether that version went live.
+- **Data-usage breakdown**: shows customers in detail what used up their data, one of their biggest complaints.
+- **Voice biometrics**: recognises customers by their voice, so they can be identified without security questions.
 
 ## Impact
 

@@ -27,7 +27,10 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Launched TOBi, an AI chatbot, on web chat in April 2017 to answer routine queries and pass harder ones to advisors. It was later rolled out across 13 countries, and in 2024 Vodafone committed GBP 120 million to a generative AI version (SuperTOBi) built on Azure OpenAI.
+One assistant, extended in two later steps:
+
+- **TOBi**: Vodafone's AI chatbot. It launched on UK web chat in April 2017 to answer routine questions, such as device troubleshooting, usage and order tracking. Harder cases go to a human advisor. It was later used in 13 countries across Europe and Africa.
+- **SuperTOBi**: the generative AI version of TOBi, announced in 2024 with a GBP 120 million investment and built on Azure OpenAI (Microsoft's hosted service for OpenAI models). Not checked: which customer requests it can complete on its own.
 
 ## Impact
 

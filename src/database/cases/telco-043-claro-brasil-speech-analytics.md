@@ -8,7 +8,7 @@ sub_industry: "Mobile and fixed"
 keywords: ["telecommunications", "speech analytics", "compliance", "sales quality", "regulator complaints"]
 region: "Latin America"
 country: "Brazil"
-year: null
+year: 2024
 case_type: production-quality-fix
 secondary_case_types: []
 initiative_type: analytics-ml
@@ -21,17 +21,25 @@ sources_retrieved: 2026-12-23
 
 ## Problem statement
 
-- Claro needed to confirm that sales calls followed compliance rules and best practice
-- Complaints to the telecoms regulator ANATEL were a key measure of service quality
+- Manual call monitoring gave only a simplified view of the sales process and the customer journey
+- Claro had to keep satisfaction high across 85 million subscribers
 
 ## Initiative
 
-Deployed Verint Speech Analytics and an automated transcription bot to measure and improve agent performance, sales quality and customer satisfaction across sales calls.
+AI that listens to sales calls and shows managers what to improve:
+
+- **Verint Speech Analytics**: software from Verint, a customer-engagement vendor. It analyses recorded calls in about 150 categories, checking that sellers follow the process, make the offers and meet compliance rules.
+- **Exact Transcription Bot**: Verint's speech-to-text tool, which made the call analysis more accurate.
+- **Da Vinci AI-powered bot**: helps salespeople apply the right process during a call and personalise offers. Its own results are not disclosed.
+- **Manager follow-up**: managers use the findings to train teams and close sales gaps, including at outside sales partners.
+
+Results compare the first half of 2024 with the second half of 2023. Not disclosed: baselines, and when each tool went live.
 
 ## Impact
 
-- Customer complaints to regulators such as ANATEL down 22%
-- Higher sales conversion and Net Promoter Score reported
+- Customer complaints to ANATEL, Brazil's telecoms regulator, down 22%
+- Sales conversions up 7% at remote sales partners using Speech Analytics
+- Transactional Net Promoter Score (asked right after a contact) up 14 points
 
 ## Case type
 

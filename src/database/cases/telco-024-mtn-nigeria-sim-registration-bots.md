@@ -22,11 +22,15 @@ sources_retrieved: 2026-12-23
 ## Problem statement
 
 - SIM registration required more than 200 employees to manually match biometric data with national databases
-- The process is regulated, high-volume and repetitive
+- SIM registration is an area where customer numbers are large and regulatory compliance is critical
 
 ## Initiative
 
-Replaced the manual verification work with AI-driven bots that check customer records against the national data.
+Automation of one back-office check:
+
+- **Registration bots**: 13 software bots that took over checking SIM registrations. The manual job was to match a customer's biometric data (such as fingerprints or a face image) with records in national databases.
+
+Not checked: how the bots decide, what happens to records that do not match, and what became of the staff. The article's site blocks automated reading, so this case rests on a search excerpt.
 
 ## Impact
 

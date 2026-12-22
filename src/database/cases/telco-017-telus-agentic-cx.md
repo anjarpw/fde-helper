@@ -27,7 +27,13 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Unified customer data in BigQuery and deployed Gemini for customer experience agents grounded in that data, alongside Fuel iX, TELUS's internal platform that gives staff a choice of AI models.
+Customer data brought together first, then AI on top of it:
+
+- **BigQuery**: Google's data warehouse, where TELUS now keeps its customer and call data in one place.
+- **Gemini for customer experience**: Google's customer-service AI. It understands typed, spoken and video requests, answers from TELUS's own data, and keeps the context when a customer changes channel.
+- **Fuel iX**: TELUS's internal AI platform. It lets employees choose between AI models, including Claude and Gemini, and build their own assistants.
+
+Not checked: when the AI hands over to a person.
 
 ## Impact
 

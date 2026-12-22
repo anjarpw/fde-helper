@@ -27,14 +27,19 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Deployed an AI agent built with Wonderful on voice and WhatsApp that explains bill changes across two periods, confirms payment status and references, and identifies reconnection fees, for mobile, fixed and convergent customers. It went from kickoff to production in three weeks.
+One AI agent that replaced an older AI system:
+
+- **Billing agent**: answers customers by voice and on WhatsApp. It compares two bills to explain what changed, confirms payment status and dates, gives the payment reference number, and identifies reconnection fees. It also runs the survey at the end of the contact. It covers mobile, landline and combined-service customers.
+- **Wonderful**: the AI-agent company that built it with Telefonica. It went from kickoff to production in three weeks.
+
+Not disclosed: when it launched, and how it hands over to a person. The source headline also says 77% of issues are resolved but does not explain how that relates to the 91.5% below.
 
 ## Impact
 
-- 91.5% containment on eligible interactions
+- 91.5% containment (contacts finished without a human) on eligible interactions
 - Average call under 2 minutes; handling time 50% lower than the previous AI
 - Volume scaled 2.5 times in two months across voice and WhatsApp
-- NPS held steady through the highest-volume months (value not disclosed)
+- NPS (Net Promoter Score, how likely customers are to recommend the company) held steady through the highest-volume months (value not disclosed)
 
 ## Case type
 

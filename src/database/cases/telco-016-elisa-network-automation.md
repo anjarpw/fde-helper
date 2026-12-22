@@ -22,11 +22,15 @@ sources_retrieved: 2026-12-23
 ## Problem statement
 
 - Rapid traffic growth made manual network management unsustainable
-- Radio sites ran at full power even when demand was low
+- Fixed, rule-based energy saving in the radio network left further savings untapped
 
 ## Initiative
 
-Built an in-house automation capability (around 100 software developers) towards a self-healing, autonomous network, including an AI energy saver for the radio network.
+Automation developed mostly in-house rather than bought:
+
+- **AI network automation**: detects problems and acts before customers notice, moving towards a network that repairs itself. Around 100 software developers work on it. Not checked: which actions still need an engineer's approval.
+- **Elisa Automate**: the business Elisa set up in 2017 to sell its automation tools to other operators.
+- **Intelligent Energy Saver**: an Elisa Automate product that cuts the power used by the radio network when it is not needed.
 
 ## Impact
 

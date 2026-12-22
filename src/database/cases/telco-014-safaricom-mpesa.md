@@ -26,7 +26,12 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Launched M-Pesa in 2007, an SMS-based service to deposit, send and withdraw money, using Safaricom's existing network of sellers as cash-in and cash-out agents.
+A new service built on the shops Safaricom already worked with:
+
+- **M-Pesa** ("M" for mobile, "pesa" is Swahili for money): launched in 2007. Customers deposit, send and withdraw money by text message, without a bank account.
+- **Agents**: Safaricom's existing network of airtime sellers, who take in cash and pay it out.
+
+Not checked: fees, and how agents are paid.
 
 ## Impact
 

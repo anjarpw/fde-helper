@@ -22,11 +22,18 @@ sources_retrieved: 2026-12-23
 ## Problem statement
 
 - The service centre handled 30,000 to 40,000 written enquiries a month (2017)
-- Sam, launched in 2018 on intent models, automated only a low two-digit share of interactions
+- Sam, Swisscom's chatbot launched in 2018, automated only a low two-digit percentage of interactions
 
 ## Initiative
 
-Added Genesys predictive routing and chatbots, then rebuilt Sam with generative AI so customers can write naturally in Switzerland's languages while complex cases still follow business processes.
+Several bots over time, ending in a generative AI rebuild:
+
+- **Sam**: Swisscom's customer chatbot, launched in 2018. The first version matched messages to fixed intents (known types of question). The new one uses generative AI, so customers can write naturally.
+- **Messaging bot and FAQ chatbot**: earlier bots connected to Genesys, Swisscom's contact-centre platform. The FAQ bot answered frequent questions.
+- **Predictive Routing**: a Genesys feature that sends each customer to the agent most likely to do well with that request, instead of to the next free one.
+- **Rasa**: a company whose software for building AI assistants was used for the new Sam.
+
+Not checked: how much the new Sam resolves on its own. The figures below come from the earlier bots.
 
 ## Impact
 

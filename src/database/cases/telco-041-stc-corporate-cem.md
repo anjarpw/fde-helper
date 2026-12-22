@@ -1,11 +1,11 @@
 ---
 id: telco-041
-title: "stc redesigns corporate customer experience during the pandemic"
+title: "stc unifies customer experience across the company during the pandemic"
 company: "stc (Saudi Telecom Company)"
 industry: Telecommunications
 sector: Information and communication
-sub_industry: "Enterprise telecom"
-keywords: ["telecommunications", "customer experience management", "digital channels", "B2B", "NPS"]
+sub_industry: "Mobile and fixed"
+keywords: ["telecommunications", "customer experience management", "digital channels", "NPS"]
 region: "Middle East"
 country: "Saudi Arabia"
 year: 2020
@@ -17,22 +17,30 @@ source_type: ["industry body case study"]
 sources_retrieved: 2026-12-23
 ---
 
-# stc redesigns corporate customer experience during the pandemic
+# stc unifies customer experience across the company during the pandemic
 
 ## Problem statement
 
-- The pandemic threatened sales, customer service and the brand for corporate customers
-- Customer needs changed quickly and in-person engagement was limited
+- Lockdowns closed shops, the main sales channel, and travel limits cut roaming revenue
+- Business units worked in silos and measured customer experience differently
 
 ## Initiative
 
-Ran a Corporate Customer Experience Management program with Huawei, moving engagement to digital channels and a new Digital Community for business customers.
+A company-wide programme covering consumer, enterprise and wholesale customers:
+
+- **Corporate Customer Experience Management (CCEx)**: started in 2019 to give all business units the same definitions and measures of customer experience. About 178 customer journeys (the steps a customer goes through for one need) were certified.
+- **SmartCare**: the platform from Huawei, stc's technology partner, at the core of the programme. It combines data on customer experience, network performance and service quality.
+- **Customer Experience Index**: a score and dashboard built by Huawei. It rates how customers engage with, use and judge stc, and recommends actions.
+- **Digital Community**: an online space where customers and employees share tips and solve problems together.
+- **mySTC app**: the customer app, extended so sales could continue while shops were closed.
+
+Not disclosed: cost, and how much of the gains below came from the programme rather than from other factors.
 
 ## Impact
 
-- ARPU up 10.6%
-- Net Promoter Score up 15 points
-- Brand value up 14%
+- Mobile ARPU (average revenue per user) up 10.6% from end-2019 to end-2020
+- Net Promoter Score up 15 points, from -20 (2019) to -5 (2020)
+- Brand value up 14% to USD 9.2 billion
 
 ## Case type
 

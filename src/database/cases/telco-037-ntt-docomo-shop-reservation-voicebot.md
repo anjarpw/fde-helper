@@ -27,7 +27,12 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Chose shop reservations as a routine, automatable task and deployed an AI phone service (voicebot) across about 2,300 shops nationwide instead of centralizing the calls.
+One routine task, automated in every shop:
+
+- **AI phone service**: NTT's voicebot, which answers a shop's phone, understands the caller through speech recognition and books the visit. It was rolled out to about 2,300 docomo shops.
+- **Why not a call centre**: moving the calls to the central customer centre would only have shifted the workload there. Booking follows a fixed pattern, so the team chose to automate it.
+
+Not checked: what happens to calls the voicebot cannot complete.
 
 ## Impact
 

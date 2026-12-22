@@ -26,7 +26,13 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Launched Daisy in November 2024, a voice persona combining several AI models (speech-to-text, a custom language model, text-to-speech) to answer scam calls in real time and keep fraudsters talking. Her numbers were seeded on lists used by scammers.
+One AI character, built to talk to criminals rather than customers:
+
+- **Daisy**: a voice that sounds like a chatty grandmother. She answers scam calls in real time and keeps the caller talking with stories and made-up personal details. Several AI models work together: one turns speech into text, a language model writes the reply, and another speaks it.
+- **Seeded numbers**: phone numbers that reach Daisy were placed on contact lists scammers use. She does not intercept calls made to real customers.
+- **7726**: the free number customers can use to report scam calls and texts.
+
+Not checked: how Daisy recognises a scam call and what she cost to run.
 
 ## Impact
 

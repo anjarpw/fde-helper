@@ -22,11 +22,18 @@ sources_retrieved: 2026-12-23
 ## Problem statement
 
 - Customer care handled millions of interactions a day under compliance requirements
-- Rigid IVR menus and agents without context made customers repeat themselves
+- Rigid automated phone menus and agents without context made customers repeat themselves
 
 ## Initiative
 
-Built Ask AT&T, a central generative AI hub (150 solutions, about 40 billion tokens a day), and deployed voice and chat agents with Gemini Enterprise for CX. In assisted care, several agents work together: one retrieves verified content, one summarizes customer history, one writes call notes.
+One internal AI hub for staff, and AI agents for customers:
+
+- **Ask AT&T**: a secure generative AI hub for employees, not customers. It runs 150 AI solutions in production, such as call summaries and sales help, and processes about 40 billion tokens (pieces of text) a day.
+- **Voice and chat assistants**: customer-facing AI agents built on Gemini Enterprise for Customer Experience, Google's customer-service AI product. They recall up to 60 days of a customer's history.
+- **Intent routing**: uses BigQuery, Google's data warehouse, to work out why a customer is calling and send them to self-service or a specialised person, skipping the phone menu.
+- **Agent support on Azure**: three AI agents that help care staff. One finds verified content, one summarises the customer's situation, and one updates the call notes.
+
+Not disclosed: when an assistant hands over to a person, and how the savings were calculated.
 
 ## Impact
 

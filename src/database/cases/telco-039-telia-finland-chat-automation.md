@@ -26,7 +26,10 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Deployed ultimate.ai's deep-learning chatbot, able to hold multi-turn conversations in Finnish, on pre- and post-login chat, integrated with the existing contact centre.
+One chatbot in the local language:
+
+- **Ultimate.ai chatbot**: from ultimate.ai, a customer-service automation company. It holds conversations of several turns in Finnish, both on Telia's public website and after a customer logs in.
+- **Contact-centre integration**: the bot is connected to Telia's existing system. Not checked: how it passes a chat to a person.
 
 ## Impact
 

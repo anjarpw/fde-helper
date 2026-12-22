@@ -26,7 +26,14 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Moved operating companies, starting with South Africa, Nigeria and Uganda, to Genesys Cloud CX with AI routing, automation and analytics.
+One contact-centre platform across several countries:
+
+- **Genesys Cloud CX**: a cloud contact-centre platform that brings phone and digital channels together. MTN adopted it in South Africa, Nigeria and Uganda first.
+- **Predictive routing**: uses AI to send each customer to the most suitable agent.
+- **AI analytics**: helps agents understand customer behaviour and preferences.
+- **Accenture**: the consulting firm working with MTN on the change.
+
+Not checked: which contacts are fully automated.
 
 ## Impact
 

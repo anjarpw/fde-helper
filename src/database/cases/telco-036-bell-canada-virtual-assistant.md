@@ -21,12 +21,19 @@ sources_retrieved: 2026-12-23
 
 ## Problem statement
 
-- Support relied on rigid decision trees that could not resolve complex inquiries
-- Repair issues generated large volumes of support calls and technician dispatch work
+- Phone menus and scripted chatbots often failed to understand customers
+- Human agents had to juggle several disconnected systems
 
 ## Initiative
 
-Replaced decision-tree bots with Gemini-based virtual agents that use customer context, and, from 2023, rebuilt the service experience on ServiceNow with AI virtual repair and dispatch automation.
+AI agents for customers, and automation behind the scenes:
+
+- **Virtual assistants**: AI agents for chat, and for voice since the second half of 2025. They check accounts, take bill payments and connect customers to a specialised person when needed. They run on Gemini for customer experience, Google's customer-service AI.
+- **Agent Assist**: helps human agents so they do not switch between disconnected systems.
+- **Virtual Repair**: an AI-powered tool on ServiceNow, a platform for managing service work, that helps customers fix problems without calling. Not checked: how it works.
+- **Dispatch automation**: automates the work of sending technicians, also on ServiceNow. Ateko, a Bell company, did the implementation.
+
+Not disclosed by Google's page: baselines, languages, and the rules for handing over to a person.
 
 ## Impact
 
@@ -34,6 +41,7 @@ Replaced decision-tree bots with Gemini-based virtual agents that use customer c
 - Over 95% understanding of customer intent
 - 500,000 customer calls saved through AI virtual repair; 3 million support calls deflected a year
 - 90% of dispatch-related tasks being automated
+- More than 5 million voice interactions; 81% of surveyed customers called their interaction effortless
 
 ## Case type
 

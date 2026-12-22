@@ -26,11 +26,17 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Deployed an AI email virtual agent (Netomi) integrated with the agent desk, then upgraded the 'Shirley' assistant with Sierra's agentic AI across chat and voice, going live in under 10 weeks.
+Two separate projects, email first and then chat and voice:
+
+- **Email virtual agent**: from Netomi, a customer-service AI company. It answers common customer emails, such as applying for a new line, inside the agents' existing email tool.
+- **Shirley**: Singtel's customer assistant. It was upgraded with Sierra, a platform for conversational AI agents, to talk more naturally and handle requests such as mobile faults and roaming. The upgrade went live in under 10 weeks.
+- **Outbound sales calls**: AI voice agents that Singtel said it would add next.
+
+Not checked: when Shirley passes a customer to a person.
 
 ## Impact
 
-- Email: average response time of 15 seconds, 30% lower costs, 96% customer satisfaction
+- Email: average response time of 15 seconds and 30% lower costs. Netomi's page reports the 96% figure as customer satisfaction, while a third-party summary calls it first-contact resolution
 - Shirley handled more than 70,000 cases in its first six weeks, mainly mobile and roaming requests
 
 ## Case type

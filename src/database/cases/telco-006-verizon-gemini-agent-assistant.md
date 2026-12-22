@@ -27,13 +27,20 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Built an AI assistant for the care team on Google's Gemini models, fed with about 15,000 internal documents. Rollout started in July 2024 and reached full scale in January 2025.
+AI tools that help care representatives and store staff; the customer still talks to a person:
+
+- **Personal Research Assistant**: gives representatives instant answers to complex account and product questions. Verizon's internal software was fed with nearly 15,000 internal documents.
+- **Problem Solver**: diagnoses a customer's issue and recommends a fix in real time, using Verizon's internal knowledge base.
+- **Automatic summaries**: write the notes after a call so representatives do not type them.
+- **Google Gemini, Vertex AI and Customer Engagement Suite**: Google's language models, its platform for running them, and its customer-service toolkit, which the tools are built on.
+
+Rollout started in July 2024 and reached all 28,000 representatives in January 2025. Not disclosed: how AI answers are checked, and accuracy or error rates.
 
 ## Impact
 
 - Sales through the 28,000-person service team up nearly 40% since deployment
 - Call times reduced, freeing reps to sell
-- 95% 'comprehensive answerability' reported for customer inquiries
+- 95% "comprehensive answerability" reported for customer inquiries; how this is measured is not disclosed
 
 ## Case type
 

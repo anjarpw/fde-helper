@@ -27,7 +27,15 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-On the LINE 'au Support' account, generative AI summarizes long inputs and asks follow-up questions before the chatbot answers, and summarizes the bot conversation for the advisor at handover. Voice recognition automates quality evaluation.
+Generative AI added around an existing chatbot, not in place of it:
+
+- **au Support**: the customer-service account of au, KDDI's mobile brand, on LINE, Japan's main messaging app. A chatbot there picks answers from a prepared set.
+- **Input clean-up**: generative AI shortens long messages and asks for missing details, so the chatbot understands the request.
+- **Handover summary**: generative AI summarises the bot conversation for the chat advisor who takes over.
+- **Automatic quality checks**: voice recognition is used to evaluate support calls that people used to assess by hand.
+- **Altius Link**: the customer-support company KDDI owns jointly with Mitsui, which worked on the project.
+
+Not checked: which AI model is used, and how advisors check its summaries.
 
 ## Impact
 

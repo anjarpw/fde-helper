@@ -27,7 +27,11 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Integrated Azure OpenAI Service into Veronika, the virtual assistant Telkomsel has run since 2017, across MyTelkomsel and messaging channels, on an architecture sized for up to 5 million transactions.
+A generative AI upgrade to an existing assistant:
+
+- **Veronika**: Telkomsel's virtual assistant for customers, launched in 2017 and styled as a polite young Indonesian woman. It answers questions in the MyTelkomsel app and on messaging channels.
+- **Azure OpenAI Service**: Microsoft's hosted service for OpenAI models, added in September 2023 so Veronika can give more natural and accurate answers. The system is sized for up to 5 million transactions.
+- **Ted**: a second Telkomsel virtual assistant, credited together with Veronika for lower costs. Not checked: what Ted does.
 
 ## Impact
 

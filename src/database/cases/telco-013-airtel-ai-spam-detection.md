@@ -26,7 +26,13 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Launched India's first AI-powered network-level spam detection in September 2024. It scores calls and SMS on usage patterns, frequency and duration, and alerts the subscriber in real time with no setup.
+Protection built into the network, so customers do not install or set up anything:
+
+- **AI spam detection**: launched in September 2024. It looks at how often a number calls or texts, how long the calls last and similar patterns, compares them with known spam, and warns the customer in real time.
+- **Fraud Detection Solution**: added in May 2025. It works at DNS level (the system that turns web addresses into server addresses) to cover other messaging and online platforms.
+- **Business Name Display**: added in May 2025 so genuine companies are not mistaken for spammers.
+
+Not checked: how many genuine calls are flagged by mistake.
 
 ## Impact
 

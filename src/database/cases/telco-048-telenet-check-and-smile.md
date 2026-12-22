@@ -21,12 +21,19 @@ sources_retrieved: 2026-12-23
 
 ## Problem statement
 
-- Telenet, with 2.8 million customers, faced a reputation problem after a major IT transformation
-- Customers needed to see that Telenet cared about their value, not just upselling
+- Telenet has 2.8 million customers. After a major IT change, 99% moved over smoothly, but problems for the other 1% damaged its reputation
+- Telenet wanted to replace one-size-fits-all marketing with personal contact
 
 ## Initiative
 
-Launched 'Check and Smile' on Pega Customer Decision Hub: predictive models check network quality, product fit (including offering cheaper products), security and customer advantages, with consent tracking and audit logs for the EU AI Act.
+A customer-care programme that starts with a check-up, not a sales offer:
+
+- **Check and Smile**: proactively checks four things for each customer: network quality, whether they have the right product, security, and the benefits they are entitled to. It recommends a cheaper product when that fits better.
+- **Pega Customer Decision Hub**: the decision software from Pega behind it. It picks the best next action for each customer out of 1,800, across eight channels, including the app, messages and the call-centre screen.
+- **Ethical Bias Check**: a Pega feature that supports consent tracking and audit logs, in line with the EU AI Act (Europe's law on AI).
+- **Firmin**: the cat that fronts the campaign.
+
+Not disclosed: launch date, how many customers moved to a cheaper product, and how people oversee the recommendations.
 
 ## Impact
 

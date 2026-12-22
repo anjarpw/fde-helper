@@ -26,7 +26,14 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Adopted Salesforce Service Cloud, Sales Cloud and Einstein for Service so incoming emails are classified and routed by AI, and agents use generative AI to draft replies.
+Salesforce tools for the team that serves business customers:
+
+- **Service Cloud**: Salesforce's customer-service system, where requests are logged and handled.
+- **Einstein for Service**: Salesforce's AI for service teams. It reads incoming emails, sorts them and sends them to the right team. It also helps agents write replies and ask for missing details.
+- **Sales Cloud**: Salesforce's system for managing sales.
+- **Agentforce**: Salesforce's AI-agent product, piloted to give field sales staff quick access to customer data.
+
+Not checked: how staff review AI-written replies.
 
 ## Impact
 

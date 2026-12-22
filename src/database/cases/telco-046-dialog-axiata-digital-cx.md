@@ -26,13 +26,21 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-With Axiata Digital Labs, used design thinking to automate end-to-end journeys, launched a new app, an omnichannel chatbot (including SMS and USSD), and Smart Kiosks towards autonomous stores.
+A broad digital programme run with Axiata Digital Labs, the group's own technology company:
+
+- **Customer app**: redesigned to be more personal. 90% of the manual processes that were digitised went through it.
+- **Chatbot**: the first line of customer service on all channels, including WhatsApp, Facebook Messenger, SMS and USSD (menus opened by dialling a short code, which work on basic phones).
+- **Smart Kiosks**: machines in stores where customers swap a SIM, buy a device or pay. They accept cash and give change.
+- **Smarter phone menus**: for example, a customer about to be disconnected for non-payment is offered a small loan or a way to pay at once.
+- **Joined-up customer data**: several customer databases were merged so every channel sees the same information.
+
+Not disclosed: total cost, and how many contacts the chatbot resolves.
 
 ## Impact
 
 - Top 80% of manual processes automated
-- USD 242 million collected through app, web, kiosks, IVR and other digital channels
-- NPS up from 50 (2018) to 54 (2019)
+- USD 242 million, half of all payments, collected through digital channels
+- NPS (Net Promoter Score, how likely customers are to recommend the company) up from 50 (2018) to 54 (2019)
 - App downloaded more than 4.5 million times
 
 ## Case type

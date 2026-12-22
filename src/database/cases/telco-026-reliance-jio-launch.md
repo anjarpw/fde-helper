@@ -26,7 +26,14 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Launched an all-IP 4G network on 5 September 2016 with free voice and roaming, data at about 90% below prevailing tariffs, and low-cost 4G phones.
+A new operator that competed on price and access:
+
+- **Jio 4G network**: launched on 5 September 2016. It carries everything as internet data, including voice calls, with no older 2G or 3G network behind it.
+- **Free voice and roaming**: customers paid only for data, priced about 90% below other operators. Service was free at launch.
+- **Low-cost 4G phones**: sold at nearly half the market price, so more people could use the network.
+- **Jio Prime**: a paid membership introduced in February 2017 for the first 100 million customers, as free service ended.
+
+Not checked: the cost of the launch, and its effect on Jio's profit.
 
 ## Impact
 

@@ -26,7 +26,12 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Launched a WhatsApp chatbot with Infobip that recreates the retail store experience for service and purchases.
+One new channel on an app customers already used:
+
+- **WhatsApp chatbot**: answers service questions and sells products in the chat, like a digital version of a store.
+- **Infobip**: the cloud communications company that supplied it.
+
+Not checked: which requests it completes, and how it hands over to a person.
 
 ## Impact
 

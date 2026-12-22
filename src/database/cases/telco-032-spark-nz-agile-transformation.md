@@ -27,13 +27,21 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Decided in 2017 to adopt agile company-wide with McKinsey, launching in 2018 with cross-functional tribes drawn from IT, networks, products, marketing and digital, plus quarterly planning and delegated decision rights.
+A change to how the whole company is organised, not a technology project:
+
+- **Agile**: a way of working in small teams that deliver in short cycles and adjust as they learn. Spark decided on it in 2017 and launched in 2018.
+- **Tribes**: groups of people from IT, networks, products, marketing and digital who work towards one goal, replacing separate departments.
+- **Quarterly planning**: the whole company sets its key outcomes for the next 90 days.
+- **Empowerment model**: hands decisions within set limits to the teams.
+- **McKinsey**: the consulting firm that guided the change.
+
+Not checked: financial targets.
 
 ## Impact
 
 - About 40% of employees moved into cross-functional tribes in the first wave, then the rest of the business followed
 - Multiple management layers removed
-- Financial results specific to the change were not disclosed
+- Financial results of the change were not checked in the full sources
 
 ## Case type
 

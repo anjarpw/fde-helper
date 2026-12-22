@@ -22,18 +22,24 @@ sources_retrieved: 2026-12-23
 ## Problem statement
 
 - A fragmented technology estate forced agents to use multiple systems to resolve one issue
-- Customers waited while tickets moved between systems
+- Baseline waiting and resolution times are not disclosed
 
 ## Initiative
 
-Deployed Amdocs Unified Case Management on its Customer Engagement Platform: one AI-enabled place for case creation, tracking, routing and resolution, across home and enterprise.
+One workspace for every customer case:
+
+- **Unified Case Management**: software from Amdocs, a telecom software company. Agents create, track, route and resolve every case in one place, for home and enterprise customers.
+- **Customer Engagement Platform**: the Amdocs platform it runs on.
+- **Copilot**: an AI helper with more than 2,000 daily users. Not disclosed: what it does for the agent.
+
+Not disclosed: baselines, and which AI models are used.
 
 ## Impact
 
 - 87% of cases resolved with AI-assisted support
 - Level-1 ticket resolution time down 48%
 - 2,200 hours of customer wait time eliminated in six weeks
-- NPS up 27 points for a targeted use case; agent screens cut by 50%
+- NPS (Net Promoter Score, how likely customers are to recommend the company) up 27 points for a targeted use case; agent screens cut by 50%
 
 ## Case type
 

@@ -26,7 +26,13 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Bought 51% of Tameer Microfinance Bank in 2008 and launched Easypaisa in 2009 as a shared organization, starting with over-the-counter transfers that non-Telenor customers could also use.
+A bank stake first, then a service anyone could use:
+
+- **Tameer Microfinance Bank**: a small bank for low-income customers. Telenor bought 51% of it in 2008, which gave it a banking licence and expertise.
+- **Easypaisa** ("easy money"): the mobile money service launched in 2009 and run as one organisation across both companies.
+- **Over-the-counter service**: customers pay cash at a shop and the agent sends the money for them. They do not need an account or a Telenor number.
+
+Not checked: fees, and how shop agents are paid.
 
 ## Impact
 

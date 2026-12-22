@@ -22,17 +22,26 @@ sources_retrieved: 2026-12-23
 ## Problem statement
 
 - KPN receives about 5 million customer calls a year
-- 3,000 customer service staff handled routine steps such as identity checks and order-status questions
+- About 3,000 customer service staff handle those contacts
 - Existing chatbots covered basic text inquiries but not voice
 
 ## Initiative
 
-With McKinsey and QuantumBlack, clustered call interactions into recurring customer needs, then built in-house voice agents connected to KPN systems for verification and order status, with a task force updating procedures and training for staff.
+Voice agents built with outside help but meant to be run in-house:
+
+- **Voice AI agents**: answer calls by speaking naturally. They verify the customer, give order status, manage technician appointments and start troubleshooting internet problems. People stay involved in sensitive moments, such as a house move.
+- **Needs analysis**: a language model read call transcripts and chats and grouped them into common customer needs, which showed where to start.
+- **Agent platform**: shared building blocks that let KPN teams create new agents quickly, with guardrails (limits on what an agent may say or do), logging and quality tests.
+- **Daily improvement cycle**: the team reviews up to 100 transcripts in the morning, changes the instructions in the afternoon and releases in the evening.
+- **McKinsey and QuantumBlack**: the consulting firm and its AI arm, KPN's partners on the project.
+
+Not disclosed: the models and vendors used, how many calls AI handles today, and what triggers a handover.
 
 ## Impact
 
 - Target: AI handles 10% to 20% of customer service calls by 2027
-- Faster service reported, with human support kept for cases that need it (figures not disclosed)
+- More than 86% "adoption success rate"; how it is defined is not disclosed
+- Shorter handling times and early signs of rising customer satisfaction, without published figures
 
 ## Case type
 

@@ -21,13 +21,17 @@ sources_retrieved: 2026-12-23
 
 ## Problem statement
 
-- Faults on customers' fibre (FTTH) boxes often led to technician callouts
+- Faults on customers' fibre broadband boxes could mean sending a technician
 - Network operations centres received too many alarms to separate real incidents from noise
 - Orange France customer service also handles 47 million calls a year
 
 ## Initiative
 
-Introduced AI and data-based online diagnostic tools that test customers' FTTH boxes remotely, and the Augtera network AI platform in its NOC to correlate alarms.
+AI in two parts of network operations, plus help for call-centre staff:
+
+- **Online diagnostics**: tests a customer's FTTH box (fibre to the home, the fibre broadband equipment) remotely, so a technician visit can be avoided. Not checked: which faults it can find.
+- **Augtera Network AI**: a platform from the company Augtera that groups related alarms in the network operations centre, the team that watches the network, so experts see real incidents sooner.
+- **My AI Assistant**: supports customer-service advisors. More than 3,000 use these tools every day.
 
 ## Impact
 

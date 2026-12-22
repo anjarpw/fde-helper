@@ -21,19 +21,26 @@ sources_retrieved: 2026-12-23
 
 ## Problem statement
 
-- Aimee handled about 30,000 conversations a week two years before the relaunch
+- Aimee, EE's virtual assistant, handled about 30,000 conversations a week two years before the relaunch
 - Roaming was a heavy topic, yet only 16% of roaming enquiries were solved by the bot; the rest needed a call
 
 ## Initiative
 
-Redesigned weak journeys such as roaming using user research, then moved Aimee onto a unified Sprinklr contact platform with generative AI, rich media and more than 30 defined customer experiences.
+A redesign of weak topics first, then a move to a new platform:
+
+- **Aimee**: the virtual assistant of EE, BT Group's mobile brand. Customers message it for help with their service or a purchase.
+- **Roaming redesign**: EE tested new designs with users through UserTesting, a service that collects feedback from real people, and added a roaming cost calculator.
+- **Sprinklr**: the customer-contact platform that now runs Aimee and live chat with human guides (BT's name for service agents), across BT and EE.
+- **Generative AI travel journey**: helps customers prepare for a trip abroad. It is one of more than 30 customer experiences defined in Aimee.
+
+Not checked: how Aimee hands over to a guide.
 
 ## Impact
 
 - About 60,000 conversations a week, double the level two years earlier
 - Automation success approaching 50% on several journeys; usage up 51% year on year
 - Generative AI travel journey halved the need for chat support on that topic
-- Roaming redesign: chatbot containment up 75% and calls to contact centres down 2.4%
+- Roaming redesign: chatbot containment (contacts finished without a human) up 75% and calls to contact centres down 2.4%
 
 ## Case type
 

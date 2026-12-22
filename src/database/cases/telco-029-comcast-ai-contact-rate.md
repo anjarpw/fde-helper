@@ -26,7 +26,13 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Deployed AI agents with Sierra and Cresta across customer experience, building on earlier machine-learning troubleshooting models in care tools that predict whether a service visit is needed.
+AI agents for customers, building on earlier AI for care staff:
+
+- **Sierra**: a platform for AI agents that talk to customers.
+- **Cresta**: AI for contact centres that automates self-service and helps human agents during a call. Comcast's investment arm has a stake in it.
+- **Troubleshooting models**: earlier machine-learning models inside the care tools. They tell the agent whether a technician visit is really needed.
+
+Not checked: which requests the AI agents complete on their own.
 
 ## Impact
 

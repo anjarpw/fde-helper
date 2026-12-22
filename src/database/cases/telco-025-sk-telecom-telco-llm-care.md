@@ -26,7 +26,15 @@ sources_retrieved: 2026-12-23
 
 ## Initiative
 
-Rolled out chatbots (2018) and voicebots (2020), then a Telco LLM fine-tuned from Anthropic's Claude for knowledge search, document processing and automated post-call summaries, after a beta from October 2024.
+Bots for customers first, then AI that supports the counselors (SK Telecom's call-centre agents):
+
+- **Chatbot and voicebot**: answer customers by text (from 2018) and by phone (from 2020).
+- **Telco LLM**: a large language model tuned for telecom questions in Korean. The version used in the customer center is based on Anthropic's Claude.
+- **AI Knowledge Search Assistant**: finds the information a counselor needs during a consultation.
+- **Intelligent Document Processing**: reads the photos, scans and faxes customers send in.
+- **Automated post-processing**: sorts and summarises each consultation once it ends.
+
+The support tools were tested from October 2024. Not checked: how counselors review the AI's output.
 
 ## Impact
 
