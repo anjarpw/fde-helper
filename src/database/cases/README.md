@@ -2,7 +2,7 @@
 
 Real, sourced case studies for FDE and product practice. Each file is one case: a problem with data points, the initiative taken, and the measured impact, with a link for every figure.
 
-Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix `telco`; banking, insurance, payments and lending use `banking`; electricity, gas, oil and charging use `energy`; hospitals, clinics and public health use `health`.
+Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix `telco`; banking, insurance, payments and lending use `banking`; electricity, gas, oil and charging use `energy`; hospitals, clinics and public health use `health`; water, waste, nature, air and weather use `environment`.
 
 ## Frontmatter
 
@@ -25,7 +25,7 @@ Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix
 
 ## Case types
 
-The first five follow the case patterns used in FDE interview prep (based on public material about Wonderful's forward-deployed engineer loop). The last four cover cases outside that list.
+The first five follow the case patterns used in FDE interview prep (based on public material about Wonderful's forward-deployed engineer loop). The last five cover cases outside that list.
 
 | `case_type` | Pattern |
 | --- | --- |
@@ -34,9 +34,10 @@ The first five follow the case patterns used in FDE interview prep (based on pub
 | `localized-agent` | Building an agent for a specific language mix or local regulation |
 | `multi-model-orchestration` | Combining several models or agents: routing, fallback, cost, latency |
 | `production-quality-fix` | Fixing quality problems in a live system without major downtime |
-| `network-operations-ai` | AI in telecom networks, power grids and energy plants: faults, alarms, maintenance, energy, fraud |
+| `network-operations-ai` | AI in telecom networks, power grids, water networks and energy or cooling plants: faults, alarms, maintenance, energy, fraud |
 | `risk-and-credit-ai` | AI in risk decisions: fraud, money laundering, identity checks and lending |
 | `clinical-decision-ai` | AI that helps clinicians detect or judge: screening, early warning, triage of scans and patients |
+| `monitoring-and-detection-ai` | AI that watches land, sea, air or weather and warns the people who can act |
 | `business-transformation` | Non-AI or broader change: business model, pricing, organization, digital |
 
 ## Evidence rules
