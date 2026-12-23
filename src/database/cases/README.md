@@ -2,7 +2,7 @@
 
 Real, sourced case studies for FDE and product practice. Each file is one case: a problem with data points, the initiative taken, and the measured impact, with a link for every figure.
 
-Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix `telco`; banking, insurance, payments and lending use `banking`; electricity, gas, oil and charging use `energy`; hospitals, clinics and public health use `health`; water, waste, nature, air and weather use `environment`; public services, tax, benefits and city government use `government`.
+Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix `telco`; banking, insurance, payments and lending use `banking`; electricity, gas, oil and charging use `energy`; hospitals, clinics and public health use `health`; water, waste, nature, air and weather use `environment`; public services, tax, benefits and city government use `government`; schools, universities, tutoring and exams use `education`.
 
 ## Frontmatter
 
@@ -25,7 +25,7 @@ Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix
 
 ## Case types
 
-The first five follow the case patterns used in FDE interview prep (based on public material about Wonderful's forward-deployed engineer loop). The last five cover cases outside that list.
+The first five follow the case patterns used in FDE interview prep (based on public material about Wonderful's forward-deployed engineer loop). The last seven cover cases outside that list.
 
 | `case_type` | Pattern |
 | --- | --- |
@@ -38,6 +38,8 @@ The first five follow the case patterns used in FDE interview prep (based on pub
 | `risk-and-credit-ai` | AI in risk decisions: fraud, money laundering, identity checks and lending |
 | `clinical-decision-ai` | AI that helps clinicians detect or judge: screening, early warning, triage of scans and patients |
 | `monitoring-and-detection-ai` | AI that watches land, sea, air or weather and warns the people who can act |
+| `learning-and-assessment-ai` | AI that teaches, helps a teacher or tutor, or marks student work |
+| `student-selection-ai` | Using AI to rank or select students: early warning, admissions and calculated grades |
 | `business-transformation` | Non-AI or broader change: business model, pricing, organization, digital |
 
 ## Evidence rules
