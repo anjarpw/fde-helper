@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# made by npm run db:seed: cases.sqlite is committed, so that retrieval works without seeding
+/src/database/ingest-cache.sqlite
+/src/database/*.sqlite-shm
+/src/database/*.sqlite-wal
+/src/database/*.sqlite-journal
