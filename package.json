@@ -8,10 +8,12 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "db:seed": "tsx --disable-warning=ExperimentalWarning src/database/ingestseed.ts"
+    "db:seed": "tsx --disable-warning=ExperimentalWarning src/database/ingestseed.ts",
+    "cases:mcp": "node --import tsx --disable-warning=ExperimentalWarning src/database/mcp.mts"
   },
   "dependencies": {
     "@anjarpw/agentic-persona": "^0.2.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "next": "16.5.3",
     "ragall": "^1.0.1",
     "react": "19.3.1",

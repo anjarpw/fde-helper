@@ -18,6 +18,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <div className="flex min-w-0 items-center gap-4">
             <ConnectionIndicator />
             <Link
+              href="/cases"
+              className="shrink-0 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            >
+              Cases
+            </Link>
+            <Link
               href="/settings"
               className="shrink-0 rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:border-zinc-700 dark:hover:bg-zinc-800"
             >

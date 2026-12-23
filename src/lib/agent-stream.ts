@@ -21,10 +21,21 @@ export const modelRequest = {
   connection: connectionSchema,
 };
 
-type ModelRequest = {
+export type ModelRequest = {
   model: string;
   connection: z.infer<typeof connectionSchema>;
 };
+
+/** The model of the connection the user chose. Throws an LlmError for an address that can't be used. */
+export function createModel(
+  { model: modelName, connection }: ModelRequest,
+  signal?: AbortSignal,
+): LLModelWrapper {
+  const baseUrl = normalizeBaseUrl(connection.baseUrl);
+  return connection.provider === "ollama"
+    ? new OllamaModel(modelName, baseUrl)
+    : new OpenAIModel(modelName, { ...connection, baseUrl }, signal);
+}
 
 /**
  * Runs `work` and streams what it sends as lines of JSON. Nothing is kept here: the browser
@@ -34,7 +45,7 @@ type ModelRequest = {
  * addresses before hosting it.
  */
 export function streamRun<E>(
-  { model: modelName, connection }: ModelRequest,
+  request: ModelRequest,
   work: (model: LLModelWrapper, send: (event: E) => void) => Promise<E>,
   onError: (message: string) => E,
 ): Response {
@@ -42,11 +53,7 @@ export function streamRun<E>(
   const { signal } = controller;
   let model: LLModelWrapper;
   try {
-    const baseUrl = normalizeBaseUrl(connection.baseUrl);
-    model =
-      connection.provider === "ollama"
-        ? new OllamaModel(modelName, baseUrl)
-        : new OpenAIModel(modelName, { ...connection, baseUrl }, signal);
+    model = createModel(request, signal);
   } catch (error) {
     if (error instanceof LlmError) return failure(error.message, 400);
     throw error;

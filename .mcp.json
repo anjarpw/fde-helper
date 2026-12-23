@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "fde-cases": {
+      "command": "node",
+      "args": [
+        "--import",
+        "tsx",
+        "--disable-warning=ExperimentalWarning",
+        "src/database/mcp.mts"
+      ]
+    }
+  }
+}
