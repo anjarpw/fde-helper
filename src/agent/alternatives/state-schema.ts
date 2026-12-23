@@ -19,6 +19,12 @@ export const limitsSchema: z.ZodType<Limits> = z.object({
 });
 
 const level = z.enum(LEVELS);
+const caseRef = z.object({
+  caseId: z.string(),
+  title: z.string(),
+  note: z.string(),
+  score: z.number().optional(),
+});
 
 export const alternativesStateSchema: z.ZodType<AlternativesState> = z.object({
   step: z.enum(["proposer", "assessor", "comparer"]),
@@ -32,6 +38,9 @@ export const alternativesStateSchema: z.ZodType<AlternativesState> = z.object({
       addresses: z.array(
         z.object({ discoveryKey: z.string(), how: z.string() }),
       ),
+      inspiredBy: z.array(caseRef).optional(),
+      revision: z.number().optional(),
+      isFinal: z.boolean().optional(),
       assessment: z
         .object({
           fixesRootCause: z.boolean(),
@@ -57,6 +66,7 @@ export const alternativesStateSchema: z.ZodType<AlternativesState> = z.object({
               risk: z.string(),
               likelihood: level,
               mitigation: z.string(),
+              failedCase: caseRef.optional(),
             }),
           ),
           assumptions: z.array(z.string()),

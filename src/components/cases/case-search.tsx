@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   useEffect,
   useId,
@@ -68,6 +69,7 @@ async function post<T>(
 }
 
 export function CaseSearch() {
+  const linked = useSearchParams().get("case");
   const llm = useLlmStore();
   const model = selectedModel(llm);
   const isModelReady = llm.status === "connected" && model !== null;
@@ -185,6 +187,13 @@ export function CaseSearch() {
       setOpenCase((await post<CaseResponse>({ caseId: id })).hit);
     }, "case");
   }
+
+  // a link from elsewhere, such as an option's case, opens that case
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (linked) showCase(linked);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linked]);
 
   function backToResults() {
     setOpenCase(null);
@@ -420,8 +429,8 @@ function SearchSummary({
             Retrieval pipeline (JSON)
           </summary>
           <p className={`mt-1 text-xs ${muted}`}>
-            The ragall steps that ran, in order: the filters, then the search
-            by meaning (vector) and by keywords (BM25), merged by rank (RRF).
+            The ragall steps that ran, in order: the filters, then the search by
+            meaning (vector) and by keywords (BM25), merged by rank (RRF).
           </p>
           <JsonBlock value={result.pipeline} />
         </details>

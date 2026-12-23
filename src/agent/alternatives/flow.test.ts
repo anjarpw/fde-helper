@@ -1,8 +1,40 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { scriptedModel, type Reply } from "@/test/scripted-model";
 import type { LoopEvent } from "../events";
-import { runAlternatives } from "./flow";
+import { runAlternatives, runAssessment, runComparison } from "./flow";
 import { noLimits, type AlternativesState, type Brief } from "./state";
+
+const found = vi.hoisted(() => ({ similarities: [0.8, 0.3] }));
+
+vi.mock("@/database/retrieval", () => {
+  const hit = {
+    id: "case-1",
+    title: "Parcel tracker that failed",
+    company: "Acme",
+    industry: "Logistics",
+    year: "2021",
+    outcome: "failed",
+    caseType: "ai",
+    context: "ctx",
+    sections: { problem: "p", initiative: "i", impact: "m", sources: "s" },
+    match: { keywords: ["parcel"] },
+  };
+  return {
+    CaseLibrary: {
+      open: () => ({
+        search: async () => ({
+          hits: found.similarities.map((similarity, i) => ({
+            ...hit,
+            id: `case-${i + 1}`,
+            title: `${hit.title} ${i + 1}`,
+            match: { similarity, keywords: ["parcel"] },
+          })),
+        }),
+        getCase: async () => hit,
+      }),
+    },
+  };
+});
 
 const brief: Brief = {
   discoveries: [
@@ -52,78 +84,234 @@ const assessment = {
   reversibility: "easy",
 };
 
-/** Proposes three options, assesses each and compares them, as a good model would. */
-function goodModel(steps: string[] = []) {
-  return scriptedModel((nextStep, system): Reply => {
+/** Proposes three options. */
+function proposerModel(steps: string[] = []) {
+  return scriptedModel((nextStep): Reply => {
     steps.push(nextStep);
-    if (nextStep.includes("propose_alternatives")) {
-      return {
-        name: "propose_alternatives",
-        args: {
-          alternatives: [
-            option("Tracking page", true),
-            option("AI replies"),
-            option("AI drafts"),
-          ],
-        },
-      };
-    }
-    if (nextStep.includes("assess_alternative"))
-      return { name: "assess_alternative", args: assessment };
-    expect(system).toContain("Benefit high");
-    const tradeOffs = ["a1", "a2", "a3"].map((alternativeId) => ({
-      alternativeId,
-      givesUp: [`Not ${alternativeId}`],
-    }));
-    return { name: "compare", args: { tradeOffs } };
+    return {
+      name: "propose_alternatives",
+      args: {
+        alternatives: [
+          option("Tracking page", true),
+          option("AI replies"),
+          option("AI drafts"),
+        ],
+      },
+    };
   });
 }
 
-describe("runAlternatives", () => {
-  it("proposes, assesses each option and compares them", async () => {
-    const steps: string[] = [];
-    const personas: string[] = [];
+const assessModel = (steps: string[] = []) =>
+  scriptedModel((nextStep): Reply => {
+    steps.push(nextStep);
+    return { name: "assess_alternative", args: assessment };
+  });
+
+const proposed = async () =>
+  (
+    await runAlternatives({
+      model: proposerModel(),
+      problemStatement: "Parcel emails",
+      brief,
+    })
+  ).state;
+
+const withAssessed = (state: AlternativesState, ids: string[]) => ({
+  ...state,
+  alternatives: state.alternatives.map((a) =>
+    ids.includes(a.id) ? { ...a, assessment: assessment as never } : a,
+  ),
+});
+
+describe("the alternatives loops", () => {
+  it("proposes after looking for similar cases, and assesses nothing", async () => {
+    const calls: string[] = [];
     const result = await runAlternatives({
-      model: goodModel(steps),
+      model: proposerModel(),
       problemStatement: "Parcel emails",
       brief,
       onEvent: (e: LoopEvent<AlternativesState>) => {
-        if (e.type === "loopStarted") personas.push(e.persona);
+        if (e.type === "loopFinished")
+          calls.push(...e.calls.map((c) => c.name));
       },
     });
-
     expect(result.status).toBe("completed");
-    const [first] = result.state.alternatives;
-    expect(first).toMatchObject({
-      id: "a1",
-      isBaseline: true,
-      tradeOffs: ["Not a1"],
+    expect(calls).toEqual(["propose_alternatives"]);
+    expect(result.state.step).toBe("proposer");
+    expect(result.state.alternatives.map((a) => a.assessment)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("assesses only the option it is asked to", async () => {
+    const steps: string[] = [];
+    const result = await runAssessment({
+      model: assessModel(steps),
+      problemStatement: "x",
+      brief,
+      initialState: await proposed(),
+      alternativeId: "a2",
     });
+    expect(result.status).toBe("completed");
+    expect(steps[0]).toContain('"AI replies"');
+    const [a1, a2, a3] = result.state.alternatives;
+    expect(a1.assessment).toBeUndefined();
+    expect(a3.assessment).toBeUndefined();
     // Small models write levels in any case, and booleans as text.
-    expect(first.assessment).toMatchObject({
+    expect(a2.assessment).toMatchObject({
       fixesRootCause: true,
       benefit: { level: "high" },
       cost: { run: "low" },
       time: { firstValue: "weeks" },
     });
-    expect(
-      steps
-        .filter((s) => s.includes("assess_alternative"))
-        .map((s) => s.match(/a\d/)?.[0]),
-    ).toEqual(["a1", "a2", "a3"]);
-    expect([...new Set(personas)]).toEqual([
-      "proposer",
-      "assessor",
-      "comparer",
+  });
+
+  it("links each option to the cases that are at least 50% similar, with the score", async () => {
+    found.similarities = [0.8, 0.6, 0.3];
+    const state = await proposed();
+    for (const a of state.alternatives)
+      expect(a.inspiredBy?.map((c) => [c.caseId, c.score])).toEqual([
+        ["case-1", 0.8],
+        ["case-2", 0.6],
+      ]);
+    expect(state.alternatives[0].inspiredBy?.[0].title).toBe(
+      "Parcel tracker that failed 1",
+    );
+    expect(state.alternatives[0].inspiredBy?.[0].note).toContain("parcel");
+  });
+
+  it("takes the best case, however low, when none is 50% similar", async () => {
+    found.similarities = [0.1, 0.3, 0.2];
+    const state = await proposed();
+    expect(state.alternatives[0].inspiredBy?.map((c) => c.score)).toEqual([
+      0.3,
     ]);
   });
 
+  it("assesses an option again, replacing the old assessment", async () => {
+    const steps: string[] = [];
+    const result = await runAssessment({
+      model: assessModel(steps),
+      problemStatement: "x",
+      brief,
+      initialState: withAssessed(await proposed(), ["a1"]),
+      alternativeId: "a1",
+    });
+    expect(steps).toHaveLength(1);
+    expect(result.state.alternatives[0].assessment).toMatchObject({
+      benefit: { level: "high" },
+    });
+  });
+
+  it("looks for failed cases before assessing", async () => {
+    const calls: string[] = [];
+    let searched = false;
+    const result = await runAssessment({
+      model: scriptedModel((nextStep, system): Reply => {
+        expect(nextStep).toContain("failed cases");
+        expect(system).toContain("devil's advocate");
+        if (!searched) {
+          searched = true;
+          return { name: "find_similar_cases", args: { query: "failed" } };
+        }
+        return { name: "assess_alternative", args: assessment };
+      }),
+      problemStatement: "x",
+      brief,
+      initialState: await proposed(),
+      alternativeId: "a2",
+      onEvent: (e) => {
+        if (e.type === "loopFinished")
+          calls.push(...e.calls.map((c) => c.name));
+      },
+    });
+    expect(result.status).toBe("completed");
+    expect(calls).toEqual(["find_similar_cases", "assess_alternative"]);
+  });
+
+  it("names the values it can't read", async () => {
+    const errors: unknown[] = [];
+    let tries = 0;
+    await runAssessment({
+      model: scriptedModel(() => ({
+        name: "assess_alternative",
+        args:
+          tries++ === 0
+            ? {
+                ...assessment,
+                benefit: { ...assessment.benefit, level: "huge" },
+              }
+            : assessment,
+      })),
+      problemStatement: "x",
+      brief,
+      initialState: await proposed(),
+      alternativeId: "a1",
+      onEvent: (e) => {
+        if (e.type === "loopFinished")
+          errors.push(
+            ...e.calls
+              .filter((c) => c.status === "failed")
+              .map((c) => c.result),
+          );
+      },
+    });
+    expect(errors).toEqual([
+      'Nothing saved: benefit.level is "huge", but must be one of low, medium, high.',
+    ]);
+  });
+
+  it("refuses to compare fewer than two assessed options", async () => {
+    const state = withAssessed(await proposed(), ["a1"]);
+    expect(() =>
+      runComparison({
+        model: assessModel(),
+        problemStatement: "x",
+        brief,
+        initialState: state,
+      }),
+    ).toThrow("at least two");
+  });
+
+  it("compares the assessed options only", async () => {
+    const systems: string[] = [];
+    const state = withAssessed(await proposed(), ["a1", "a3"]);
+    const result = await runComparison({
+      model: scriptedModel((nextStep, system): Reply => {
+        systems.push(system);
+        expect(nextStep).toContain("a1, a3");
+        return {
+          name: "compare",
+          args: {
+            tradeOffs: ["a1", "a2", "a3"].map((alternativeId) => ({
+              alternativeId,
+              givesUp: [`Not ${alternativeId}`],
+            })),
+          },
+        };
+      }),
+      problemStatement: "x",
+      brief,
+      initialState: state,
+    });
+    expect(result.status).toBe("completed");
+    expect(systems[0]).toContain("Benefit High");
+    expect(systems[0]).not.toContain("a2: AI replies");
+    expect(result.state.alternatives.map((a) => a.tradeOffs)).toEqual([
+      ["Not a1"],
+      undefined,
+      ["Not a3"],
+    ]);
+  });
+});
+
+describe("runAlternatives", () => {
   it("asks again until exactly one option is without AI, and ignores unknown keys", async () => {
     const errors: unknown[] = [];
     let tries = 0;
-    const good = goodModel();
-    const model = scriptedModel((nextStep) => {
-      if (!nextStep.includes("propose_alternatives")) return "unused";
+    const model = scriptedModel(() => {
       tries++;
       const alternatives =
         tries === 1
@@ -137,9 +325,7 @@ describe("runAlternatives", () => {
       return { name: "propose_alternatives", args: { alternatives } };
     });
     const result = await runAlternatives({
-      model: {
-        invoke: (m, t) => (tries < 2 ? model.invoke(m, t) : good.invoke(m, t)),
-      },
+      model,
       problemStatement: "Parcel emails",
       brief,
       onEvent: (e) => {
@@ -155,49 +341,7 @@ describe("runAlternatives", () => {
     expect(result.status).toBe("completed");
   });
 
-  it("names the values it can't read", async () => {
-    const errors: unknown[] = [];
-    const bad = {
-      ...assessment,
-      benefit: { ...assessment.benefit, level: "huge" },
-    };
-    const good = goodModel();
-    let tries = 0;
-    await runAlternatives({
-      model: {
-        invoke: (messages, tools) => {
-          const last = messages.at(-1);
-          const isAssess =
-            last &&
-            "content" in last &&
-            last.content.includes("assess_alternative");
-          if (isAssess && tries++ === 0) {
-            return scriptedModel(() => ({
-              name: "assess_alternative",
-              args: bad,
-            })).invoke(messages, tools);
-          }
-          return good.invoke(messages, tools);
-        },
-      },
-      problemStatement: "x",
-      brief,
-      onEvent: (e) => {
-        if (e.type === "loopFinished")
-          errors.push(
-            ...e.calls
-              .filter((c) => c.status === "failed")
-              .map((c) => c.result),
-          );
-      },
-    });
-    expect(errors).toEqual([
-      'Nothing saved: benefit.level is "huge", but must be one of low, medium, high.',
-    ]);
-  });
-
   it("keeps two usable options instead of asking again", async () => {
-    const good = goodModel();
     const model = scriptedModel((nextStep) =>
       nextStep.includes("propose_alternatives")
         ? {
@@ -206,17 +350,8 @@ describe("runAlternatives", () => {
           }
         : "unused",
     );
-    let proposed = false;
     const result = await runAlternatives({
-      model: {
-        invoke: (messages, tools) => {
-          const reply = proposed
-            ? good.invoke(messages, tools)
-            : model.invoke(messages, tools);
-          proposed = true;
-          return reply;
-        },
-      },
+      model,
       problemStatement: "x",
       brief,
     });
@@ -238,30 +373,5 @@ describe("runAlternatives", () => {
     });
     expect(result.status).toBe("stuck");
     expect(result.reply).toContain('"nope":"not a discovery key"');
-  });
-
-  it("continues from a saved state", async () => {
-    const first = await runAlternatives({
-      model: goodModel(),
-      problemStatement: "x",
-      brief,
-    });
-    const saved: AlternativesState = {
-      ...first.state,
-      step: "assessor",
-      isFinished: false,
-      alternatives: first.state.alternatives.map((a, i) =>
-        i === 0 ? a : { ...a, assessment: undefined, tradeOffs: undefined },
-      ),
-    };
-    const steps: string[] = [];
-    const result = await runAlternatives({
-      model: goodModel(steps),
-      problemStatement: "x",
-      brief,
-      initialState: JSON.parse(JSON.stringify(saved)),
-    });
-    expect(result.status).toBe("completed");
-    expect(steps[0]).toContain('assess_alternative for a2 "AI replies"');
   });
 });

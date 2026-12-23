@@ -6,6 +6,7 @@ export type AgentState = {
     round: number // starts at 1, goes up when every open discovery has a conclusion
     step: PersonaName // whose turn it is; the tools move it on
     isFinished: boolean // discovery decided that nothing more is worth asking
+    focusKey?: string // when set, only this open discovery is worked on
 }
 
 export type PersonaName = "discovery" | "questionaire" | "analyzer"
@@ -65,11 +66,20 @@ export const initialState: AgentState = {
     isFinished: false,
 }
 
-export function openDiscoveries(state: AgentState): Discovery[] {
+/** Every open discovery, whatever the focus. */
+export function allOpenDiscoveries(state: AgentState): Discovery[] {
     return state.discoveries.filter((d) => !d.isCompleted)
 }
+/** The open discoveries to work on: just the focused one when a focus is set. */
+export function openDiscoveries(state: AgentState): Discovery[] {
+    const open = allOpenDiscoveries(state)
+    return state.focusKey ? open.filter((d) => d.key === state.focusKey) : open
+}
 
-export function conclusionFor(state: AgentState, key: string): Conclusion | undefined {
+export function conclusionFor(
+    state: AgentState,
+    key: string,
+): Conclusion | undefined {
     return state.conclusions.find((c) => c.discoverykey === key)
 }
 
@@ -79,11 +89,15 @@ export function questionsThisRound(state: AgentState): Question[] {
 
 /** How many of this round's questions cover the discovery. */
 export function questionCount(state: AgentState, key: string): number {
-    return questionsThisRound(state).filter((q) => key in q.discoveryKeys).length
+    return questionsThisRound(state).filter((q) => key in q.discoveryKeys)
+        .length
 }
 
 /** 3 to 5 by importance, or 3 when only a gap in an earlier conclusion is left. */
-export function questionTarget(state: AgentState, discovery: Discovery): number {
+export function questionTarget(
+    state: AgentState,
+    discovery: Discovery,
+): number {
     if (conclusionFor(state, discovery.key) || discovery.weight < 0.4) return 3
     return discovery.weight <= 0.7 ? 4 : 5
 }

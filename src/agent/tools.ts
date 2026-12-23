@@ -2,6 +2,7 @@ import { generateTool } from "@anjarpw/agentic-persona";
 import { z } from "zod";
 import {
   conclusionFor,
+  allOpenDiscoveries,
   needingConclusion,
   openDiscoveries,
   questionCount,
@@ -32,7 +33,9 @@ export const NEW_DISCOVERY_SHAPE =
 
 // Fields are optional only for open discoveries, which the schema can't express.
 const upsertDiscoveryParam: z.ZodType<UpsertDiscoveryParam> = z.object({
-  key: text.describe("A checklist key, exactly as written in backticks in the checklist"),
+  key: text.describe(
+    "A checklist key, exactly as written in backticks in the checklist",
+  ),
   description: text
     .optional()
     .describe(
@@ -43,11 +46,15 @@ const upsertDiscoveryParam: z.ZodType<UpsertDiscoveryParam> = z.object({
     .min(0)
     .max(1)
     .optional()
-    .describe("How important it is to find out now, from 0 to 1. Required for a new discovery"),
+    .describe(
+      "How important it is to find out now, from 0 to 1. Required for a new discovery",
+    ),
 });
 
 const newQuestionParam: z.ZodType<NewQuestionParam> = z.object({
-  question: text.describe("One open question to ask the client, in one sentence"),
+  question: text.describe(
+    "One open question to ask the client, in one sentence",
+  ),
   discoveryKeys: z
     .record(z.string(), z.number().positive())
     .describe(
@@ -59,11 +66,15 @@ const concludeParam: z.ZodType<ConcludeParam> = z.object({
   discoverykey: text.describe("The key of the open discovery"),
   questionIds: z
     .array(z.string())
-    .describe('Ids of the questions whose answers support the conclusion, such as ["q1", "q4"]'),
+    .describe(
+      'Ids of the questions whose answers support the conclusion, such as ["q1", "q4"]',
+    ),
   conclusion: text.describe(
     "What the answers say, then what is still missing, in one to three sentences. Only facts from the answers",
   ),
-  weight: z.enum(["high", "medium", "low"]).describe("How certain the conclusion is"),
+  weight: z
+    .enum(["high", "medium", "low"])
+    .describe("How certain the conclusion is"),
   verdict: z
     .enum(["completed", "open"])
     .describe("completed when nothing more needs to be asked, otherwise open"),
@@ -121,7 +132,10 @@ export function upsertDiscoveries(knownKeys: string[], picksPerRound: number) {
       }
 
       // Open discoveries always stay, so the most important new ones get the places left.
-      const places = Math.max(0, picksPerRound - openDiscoveries(state).length);
+      const places = Math.max(
+        0,
+        picksPerRound - allOpenDiscoveries(state).length,
+      );
       const byWeight = [...added.values()].sort((a, b) => b.weight - a.weight);
       for (const { key } of byWeight.slice(places)) {
         ignored[key] = `over the limit of ${picksPerRound} open discoveries`;
@@ -148,7 +162,9 @@ export function upsertDiscoveries(knownKeys: string[], picksPerRound: number) {
         state: next,
         output: {
           picked: [...picked],
-          ...(defaulted.length > 0 && { missingWeightSetTo: { weight: DEFAULT_WEIGHT, keys: defaulted } }),
+          ...(defaulted.length > 0 && {
+            missingWeightSetTo: { weight: DEFAULT_WEIGHT, keys: defaulted },
+          }),
           ...reportIgnored(ignored),
         },
       };
@@ -161,9 +177,10 @@ export const finishDiscovery = generateTool(
   "End discovery. Only when no discovery is open and no other checklist item would change the plan.",
   z.object({}),
   async (_params, state: AgentState) => {
-    const open = openDiscoveries(state).map((d) => d.key);
+    const open = allOpenDiscoveries(state).map((d) => d.key);
     if (open.length > 0) throw new Error(`Still open: ${open.join(", ")}.`);
-    if (state.discoveries.length === 0) throw new Error("Nothing has been discovered yet.");
+    if (state.discoveries.length === 0)
+      throw new Error("Nothing has been discovered yet.");
     return { state: { ...state, isFinished: true } };
   },
 );
@@ -185,12 +202,16 @@ export const saveQuestions = generateTool(
     questions: z
       .array(newQuestionParam)
       .min(1)
-      .describe("Every question of this round, for all open discoveries together"),
+      .describe(
+        "Every question of this round, for all open discoveries together",
+      ),
   }),
   async ({ questions: params }, state: AgentState) => {
     const openKeys = openDiscoveries(state).map((d) => d.key);
     const ignoredKeys = new Set(
-      params.flatMap((p) => Object.keys(p.discoveryKeys)).filter((key) => !openKeys.includes(key)),
+      params
+        .flatMap((p) => Object.keys(p.discoveryKeys))
+        .filter((key) => !openKeys.includes(key)),
     );
 
     let next = state;
@@ -210,7 +231,10 @@ export const saveQuestions = generateTool(
       }
       const counts = Object.keys(shares).map((key) => questionCount(next, key));
       if (counts.every((count) => count >= MAX_QUESTIONS_PER_DISCOVERY)) {
-        skipped.push({ question, reason: "its discoveries already have enough questions" });
+        skipped.push({
+          question,
+          reason: "its discoveries already have enough questions",
+        });
         continue;
       }
       next = {
@@ -269,9 +293,13 @@ export function askHumanTool(askHuman: AskHuman) {
         output: {
           answers: asked.flatMap(({ id, question }) => {
             const answer = answers.find((a) => a.questionId === id)?.answer;
-            return answer === undefined ? [] : [{ questionId: id, question, answer }];
+            return answer === undefined
+              ? []
+              : [{ questionId: id, question, answer }];
           }),
-          skipped: ids.filter((id) => !answers.some((a) => a.questionId === id)),
+          skipped: ids.filter(
+            (id) => !answers.some((a) => a.questionId === id),
+          ),
         },
       };
     },
@@ -307,7 +335,9 @@ export const conclude = generateTool(
       );
     }
 
-    const answerTo = new Map(state.answers.map((a) => [a.questionId, String(a.answer)]));
+    const answerTo = new Map(
+      state.answers.map((a) => [a.questionId, String(a.answer)]),
+    );
     const updated = [...accepted.values()].map((param): Conclusion => {
       const { discoverykey, questionIds, conclusion, weight } = param;
       const answered = questionIds.filter((id) => answerTo.has(id));
@@ -340,7 +370,13 @@ export const conclude = generateTool(
       ...reportIgnored(ignored),
     };
     if (stillNeeded.length > 0) return { state: next, output };
-    const nextRound: AgentState = { ...next, round: next.round + 1, step: "discovery" };
+    // A focused run is one round long: the focus ends once its discovery is concluded.
+    const nextRound: AgentState = {
+      ...next,
+      round: next.round + 1,
+      step: "discovery",
+      focusKey: undefined,
+    };
     return { state: nextRound, output };
   },
 );

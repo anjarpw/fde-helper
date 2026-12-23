@@ -11,6 +11,7 @@ import {
   type SavedRun,
 } from "@/store/run-store";
 import { AlternativesView } from "./alternatives-view";
+import { HowItWorks } from "./how-it-works";
 import { LimitsForm } from "./limits-form";
 import { RunSidebar } from "./run-sidebar";
 import { errorText, muted, primaryButton, secondaryButton } from "./styles";
@@ -62,6 +63,9 @@ function AlternativesDetails({
     startAlternatives,
     proceedAlternatives,
     pauseAlternatives,
+    assessAlternative,
+    compareAlternatives,
+    busy,
   } = useRunStore();
   const isConnecting = useLlmStore(
     (llm) => !llm.restored || llm.status === "connecting",
@@ -156,6 +160,7 @@ function AlternativesDetails({
           <TurnDetail turn={selected} />
         ) : !work || isEditingLimits ? (
           <div className="space-y-4">
+            <HowItWorks run={work} />
             {limitsForm}
             {isEditingLimits && (
               <button
@@ -169,6 +174,7 @@ function AlternativesDetails({
           </div>
         ) : (
           <div className="space-y-10">
+            <HowItWorks run={work} />
             <section aria-labelledby="limits-title" className="space-y-2">
               <div className="flex items-baseline justify-between gap-4">
                 <h2 id="limits-title" className="text-sm font-medium">
@@ -189,6 +195,14 @@ function AlternativesDetails({
             <AlternativesView
               alternatives={work.state.alternatives}
               conclusions={run.state.conclusions}
+              canRun={isReady}
+              assessing={work.state.alternatives
+                .filter((a) => busy[`${run.id}:assess:${a.id}`])
+                .map((a) => a.id)}
+              history={work.history ?? {}}
+              isComparing={Boolean(busy[`${run.id}:compare`])}
+              onAssess={(id) => void assessAlternative(run.id, id)}
+              onCompare={() => void compareAlternatives(run.id)}
             />
           </div>
         )}
@@ -229,7 +243,7 @@ function describeStatus({
     case "paused":
       return "Paused";
     case "completed":
-      return `${state.alternatives.length} options, assessed and compared. Choose what matters most to sort them.`;
+      return `${state.alternatives.length} options proposed. Assess the ones you care about, then compare them.${message ? ` Last problem: ${message}` : ""}`;
     case "stopped":
       return `The model stopped calling tools and answered: ${message || "nothing"}`;
     case "stuck":

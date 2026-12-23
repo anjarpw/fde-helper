@@ -111,6 +111,13 @@ export function ownCall(_persona: string, state: AgentState): OwnCall | null {
 export function describeNextStep(state: AgentState): string {
   switch (state.step) {
     case "discovery": {
+      if (state.focusKey) {
+        return [
+          `The person asked to solve only "${state.focusKey}". Ignore every other discovery and do not pick new items.`,
+          "",
+          `Next step: call upsert_discoveries with just "${state.focusKey}" (a sharper description if the earlier one was too vague). Do not call finish_discovery. ${NEW_DISCOVERY_SHAPE}`,
+        ].join("\n");
+      }
       const open = openDiscoveries(state).map((d) => d.key);
       const completed = state.discoveries
         .filter((d) => d.isCompleted)

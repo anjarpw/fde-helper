@@ -1,15 +1,16 @@
 import { generateTool } from "@anjarpw/agentic-persona";
 import { z } from "zod";
+import { CaseLibrary, type CaseHit } from "@/database/retrieval";
 import {
   DURATIONS,
   LEVELS,
   REVERSIBILITIES,
   STAKEHOLDER_ROLES,
   needingTradeOffs,
-  nextToAssess,
   type Alternative,
   type AlternativesState,
   type Assessment,
+  type CaseRef,
 } from "./state";
 
 const MIN_ALTERNATIVES = 3;
@@ -17,6 +18,8 @@ const MIN_ALTERNATIVES = 3;
 const MIN_USABLE = 2;
 const MAX_ALTERNATIVES = 4;
 const MAX_ITEMS = 5;
+const MAX_CASES = 5;
+const CASE_TEXT = 500;
 
 // The schemas become JSON Schema for the model, which can't express transforms. Small models
 // write "High" for "high" and "true" for true, so such fields take any text here, and the
@@ -69,6 +72,218 @@ class Reader {
   }
 }
 
+const clip = (value: string) => {
+  const flat = value.replace(/\s+/g, " ").trim();
+  return flat.length > CASE_TEXT ? `${flat.slice(0, CASE_TEXT)}…` : flat;
+};
+
+function summariseCase(hit: CaseHit) {
+  return {
+    id: hit.id,
+    title: hit.title,
+    company: hit.company,
+    industry: hit.industry,
+    year: hit.year ?? "not disclosed",
+    outcome: hit.outcome,
+    caseType: hit.caseType,
+    context: hit.context,
+    problem: clip(hit.sections.problem),
+    initiative: clip(hit.sections.initiative),
+    impact: clip(hit.sections.impact),
+    sources: clip(hit.sections.sources),
+  };
+}
+
+/** Looks up real cases in the case library, to ground the ideas. It never changes the state. */
+export const MAX_SEARCHES = 3;
+
+/** One per run: a small model may search again and again, so the searches are counted. */
+export const findSimilarCases = () => {
+  let searches = 0;
+  return generateTool(
+    "find_similar_cases",
+    `Search the library of real industry cases, successes and failures, for cases similar to an idea or a problem. At most ${MAX_SEARCHES} searches, then go on to your answer.`,
+    z.object({
+      query: text.describe(
+        "What to look for, in plain words: the problem, the kind of solution or the industry",
+      ),
+    }),
+    async ({ query }, state: AlternativesState) => {
+      if (++searches > MAX_SEARCHES)
+        return {
+          state,
+          output: {
+            cases: [],
+            note: `No more searches (the limit is ${MAX_SEARCHES}). Use the cases you already have and make your answer call now.`,
+          },
+        };
+      try {
+        const { hits } = await CaseLibrary.open().search({
+          text: query,
+          limit: MAX_CASES,
+        });
+        return {
+          state,
+          output: {
+            cases: hits.map(summariseCase),
+            ...(hits.length === 0 && {
+              note: "No case found. Try other words, or go on without a case.",
+            }),
+          },
+        };
+      } catch (error) {
+        return {
+          state,
+          output: {
+            cases: [],
+            note: `The case library is not available (${(error as Error).message}). Go on without cases and do not invent any.`,
+          },
+        };
+      }
+    },
+  );
+};
+
+const caseParam = z.object({
+  caseId: text.describe(
+    "The id of the case, exactly as find_similar_cases gave it",
+  ),
+  note: text.describe(
+    "In one sentence: what the case did or what went wrong there",
+  ),
+});
+
+/** Keeps the references to cases that exist. The title is the library's, not the model's. */
+async function checkCases(
+  refs: { caseId: string; note: string }[],
+): Promise<{ kept: Map<string, CaseRef>; unknown: string[] }> {
+  const kept = new Map<string, CaseRef>();
+  const unknown: string[] = [];
+  let library: CaseLibrary | undefined;
+  try {
+    library = CaseLibrary.open();
+  } catch {
+    // Without the library nothing can be checked, and nothing is linked.
+  }
+  for (const { caseId, note } of refs) {
+    const found = library
+      ? await library.getCase(caseId).catch(() => undefined)
+      : undefined;
+    if (found) kept.set(caseId, { caseId, title: found.title, note });
+    else unknown.push(caseId);
+  }
+  return { kept, unknown };
+}
+
+/** A case counts as similar to an option from this score on. */
+export const SIMILAR_ENOUGH = 0.5;
+/** At most this many cases are given to the model to learn from, per round. */
+export const MAX_POSITIVE = 3;
+
+/** A case that worked, found by the app for one option, with its similarity from 0 to 1. */
+export type ScoredCase = {
+  id: string;
+  title: string;
+  score: number;
+  summary: ReturnType<typeof summariseCase>;
+};
+
+/**
+ * The cases that worked and are most like an option: at most MAX_POSITIVE, each at least
+ * SIMILAR_ENOUGH similar. None when nothing is that similar, or the library can't open.
+ */
+export async function positiveCases(
+  option: Pick<Alternative, "title" | "approach">,
+): Promise<ScoredCase[]> {
+  try {
+    const { hits } = await CaseLibrary.open().search({
+      text: `${option.title}. ${option.approach}`,
+      limit: 20,
+    });
+    return hits
+      .filter((hit) => hit.outcome === "positive")
+      .map((hit) => ({
+        id: hit.id,
+        title: hit.title,
+        score: Math.min(1, Math.max(0, hit.match.similarity ?? 0)),
+        summary: summariseCase(hit),
+      }))
+      .filter((c) => c.score >= SIMILAR_ENOUGH)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_POSITIVE);
+  } catch {
+    return [];
+  }
+}
+
+const refineParam = z.object({
+  title: text.describe("The option's name, at most six words, changed or not"),
+  approach: text.describe(
+    "The option, rewritten in two or three sentences with what it takes from the cases",
+  ),
+  borrowed: z
+    .array(caseParam)
+    .describe(
+      "The cases whose approach you took, with caseId exactly as listed and, in note, what you took",
+    ),
+  enough: flag.describe(
+    "true when the cases now support the option well enough; false when it still lacks something that other cases could give",
+  ),
+});
+
+/** Rewrites one option with what worked in the given cases. */
+export function refineAlternative(targetId: string, cases: ScoredCase[]) {
+  return generateTool(
+    "refine_alternative",
+    `Save option ${targetId}, changed with approaches from the cases that worked, and say if that is enough.`,
+    refineParam,
+    async (param, state: AlternativesState) => {
+      const target = state.alternatives.find((a) => a.id === targetId);
+      if (!target) throw new Error(`There is no option ${targetId}.`);
+      const read = new Reader();
+      const enough = read.flag(param.enough, "enough");
+      read.check();
+      const shown = new Map(cases.map((c) => [c.id, c]));
+      const unknown = param.borrowed
+        .filter((b) => !shown.has(b.caseId))
+        .map((b) => b.caseId);
+      const borrowed = param.borrowed.flatMap((b): CaseRef[] => {
+        const c = shown.get(b.caseId);
+        return c
+          ? [{ caseId: c.id, title: c.title, score: c.score, note: b.note }]
+          : [];
+      });
+      // Cases from earlier rounds stay, unless taken again with a new note.
+      const kept = (target.inspiredBy ?? []).filter(
+        (c) => !borrowed.some((b) => b.caseId === c.caseId),
+      );
+      const inspiredBy = [...kept, ...borrowed];
+      const refined: Alternative = {
+        ...target,
+        title: param.title,
+        approach: param.approach,
+        revision: (target.revision ?? 0) + 1,
+        isFinal: enough,
+        ...(inspiredBy.length > 0 && { inspiredBy }),
+      };
+      return {
+        state: {
+          ...state,
+          alternatives: state.alternatives.map((a) =>
+            a.id === targetId ? refined : a,
+          ),
+        },
+        output: {
+          saved: `${targetId}: ${refined.title}`,
+          ...(unknown.length > 0 && {
+            ignored: `not one of the listed cases, so not linked: ${unknown.join(", ")}`,
+          }),
+        },
+      };
+    },
+  );
+}
+
 const proposedParam = z.object({
   title: text.describe("A name for the option, at most six words"),
   approach: text.describe(
@@ -111,7 +326,15 @@ export function proposeAlternatives(discoveryKeys: string[]) {
           if (addresses.length === 0) return [];
           const { title, approach } = param;
           const isBaseline = read.flag(param.isBaseline, "isBaseline", false);
-          return [{ id: "", title, approach, isBaseline, addresses }];
+          return [
+            {
+              id: "",
+              title,
+              approach,
+              isBaseline,
+              addresses,
+            },
+          ];
         });
       const baselines = proposed.filter((a) => a.isBaseline).length;
       const problems = [
@@ -130,13 +353,8 @@ export function proposeAlternatives(discoveryKeys: string[]) {
         );
       }
       const alternatives = proposed.map((a, i) => ({ ...a, id: `a${i + 1}` }));
-      const next: AlternativesState = {
-        ...state,
-        alternatives,
-        step: "assessor",
-      };
       return {
-        state: next,
+        state: { ...state, alternatives },
         output: {
           saved: alternatives.map((a) => `${a.id}: ${a.title}`),
           ...(alternatives.length < MIN_ALTERNATIVES && {
@@ -186,6 +404,11 @@ const assessParam = z.object({
         risk: text.describe("What could go wrong"),
         likelihood: word(LEVELS),
         mitigation: text.describe("How to reduce it"),
+        failedCase: caseParam
+          .optional()
+          .describe(
+            "A case from find_similar_cases where something like this option failed, and what happened",
+          ),
       }),
     )
     .describe("What could go wrong"),
@@ -195,7 +418,10 @@ const assessParam = z.object({
   reversibility: word(REVERSIBILITIES, "How hard it is to undo"),
 });
 
-function readAssessment(param: z.infer<typeof assessParam>): Assessment {
+function readAssessment(
+  param: z.infer<typeof assessParam>,
+  cases: Map<string, CaseRef>,
+): Assessment {
   const read = new Reader();
   const assessment: Assessment = {
     fixesRootCause: read.flag(param.fixesRootCause, "fixesRootCause"),
@@ -224,10 +450,14 @@ function readAssessment(param: z.infer<typeof assessParam>): Assessment {
       ...s,
       role: read.oneOf(STAKEHOLDER_ROLES, s.role, `stakeholders[${i}].role`),
     })),
-    risks: param.risks.slice(0, MAX_ITEMS).map((r, i) => ({
-      ...r,
-      likelihood: read.oneOf(LEVELS, r.likelihood, `risks[${i}].likelihood`),
-    })),
+    risks: param.risks.slice(0, MAX_ITEMS).map(({ failedCase, ...r }, i) => {
+      const linked = failedCase && cases.get(failedCase.caseId);
+      return {
+        ...r,
+        likelihood: read.oneOf(LEVELS, r.likelihood, `risks[${i}].likelihood`),
+        ...(linked && { failedCase: linked }),
+      };
+    }),
     assumptions: param.assumptions.slice(0, MAX_ITEMS),
     reversibility: read.oneOf(
       REVERSIBILITIES,
@@ -239,29 +469,38 @@ function readAssessment(param: z.infer<typeof assessParam>): Assessment {
   return assessment;
 }
 
-export const assessAlternative = generateTool(
-  "assess_alternative",
-  "Save the assessment of the option named in the next step.",
-  assessParam,
-  async (param, state: AlternativesState) => {
-    const target = nextToAssess(state);
-    if (!target) throw new Error("Every option is assessed already.");
-    const assessment = readAssessment(param);
-    const alternatives = state.alternatives.map((a) =>
-      a === target ? { ...a, assessment } : a,
-    );
-    const next: AlternativesState = { ...state, alternatives };
-    const following = nextToAssess(next);
-    return {
-      state: following ? next : { ...next, step: "comparer" as const },
-      output: { assessed: target.id, ...(following && { next: following.id }) },
-    };
-  },
-);
+/** Assesses the one option with this id, whatever the others are. */
+export function assessAlternative(targetId: string) {
+  return generateTool(
+    "assess_alternative",
+    `Save the assessment of option ${targetId}.`,
+    assessParam,
+    async (param, state: AlternativesState) => {
+      const target = state.alternatives.find((a) => a.id === targetId);
+      if (!target) throw new Error(`There is no option ${targetId}.`);
+      const cases = await checkCases(
+        param.risks.flatMap((r) => (r.failedCase ? [r.failedCase] : [])),
+      );
+      const assessment = readAssessment(param, cases.kept);
+      const alternatives = state.alternatives.map((a) =>
+        a === target ? { ...a, assessment } : a,
+      );
+      return {
+        state: { ...state, alternatives },
+        output: {
+          assessed: target.id,
+          ...(cases.unknown.length > 0 && {
+            ignored: `not case ids, so not linked: ${cases.unknown.join(", ")}`,
+          }),
+        },
+      };
+    },
+  );
+}
 
 export const compareAlternatives = generateTool(
   "compare",
-  "Save, for every option, what you give up with it compared with the other options.",
+  "Save, for every assessed option, what you give up with it compared with the other assessed options.",
   z.object({
     tradeOffs: z
       .array(
@@ -281,16 +520,20 @@ export const compareAlternatives = generateTool(
     const ignored: string[] = [];
     const byId = new Map<string, string[]>();
     for (const { alternativeId, givesUp } of tradeOffs) {
-      if (state.alternatives.some((a) => a.id === alternativeId)) {
+      if (
+        state.alternatives.some((a) => a.id === alternativeId && a.assessment)
+      ) {
         byId.set(alternativeId, givesUp.slice(0, MAX_ITEMS));
       } else {
         ignored.push(alternativeId);
       }
     }
     if (byId.size === 0) {
-      const ids = state.alternatives.map((a) => a.id).join(", ");
+      const ids = needingTradeOffs(state)
+        .map((a) => a.id)
+        .join(", ");
       throw new Error(
-        `Nothing saved: no option has the ids ${ignored.join(", ")}. Use these: ${ids}.`,
+        `Nothing saved: no assessed option has the ids ${ignored.join(", ")}. Use these: ${ids}.`,
       );
     }
     const alternatives = state.alternatives.map((a) =>

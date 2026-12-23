@@ -1,9 +1,20 @@
 import type { Conclusion, Discovery } from "@/agent/state";
-import { muted } from "./styles";
+import { muted, secondaryButton } from "./styles";
 
-type Props = { discoveries: Discovery[]; conclusions: Conclusion[] };
+type Props = {
+  discoveries: Discovery[];
+  conclusions: Conclusion[];
+  /** Shown as a Solve button on each open discovery when given. */
+  onSolve?: (key: string) => void;
+  disabled?: boolean;
+};
 
-export function Findings({ discoveries, conclusions }: Props) {
+export function Findings({
+  discoveries,
+  conclusions,
+  onSolve,
+  disabled,
+}: Props) {
   if (discoveries.length === 0) return null;
   const byWeight = [...discoveries].sort((a, b) => b.weight - a.weight);
   const completed = discoveries.filter((d) => d.isCompleted).length;
@@ -37,6 +48,16 @@ export function Findings({ discoveries, conclusions }: Props) {
                   >
                     {d.isCompleted ? "Completed" : "Open"}
                   </span>
+                  {onSolve && !d.isCompleted && (
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      className={secondaryButton}
+                      onClick={() => onSolve(d.key)}
+                    >
+                      Solve
+                    </button>
+                  )}
                 </span>
               </div>
               <p className={muted}>{d.description}</p>

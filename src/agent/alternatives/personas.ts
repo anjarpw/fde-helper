@@ -4,12 +4,13 @@ import { readSkill } from "../skills";
 import {
   assessAlternative,
   compareAlternatives,
+  findSimilarCases,
   proposeAlternatives,
 } from "./tools";
 import {
   LIMIT_QUESTIONS,
+  assessed,
   needingTradeOffs,
-  nextToAssess,
   type Alternative,
   type AlternativesPersona,
   type AlternativesState,
@@ -68,8 +69,10 @@ function describeAssessed(a: Alternative): string[] {
   ];
 }
 
+/** `targetId` is the option the assessor looks at; the other personas ignore it. */
 export function createAlternativesPersonas(
   brief: Brief,
+  targetId = "",
 ): Persona<AlternativesState>[] {
   const keys = brief.discoveries.map((d) => d.key);
   const specs: Spec[] = [
@@ -87,9 +90,9 @@ export function createAlternativesPersonas(
     },
     {
       name: "assessor",
-      shortDescription: "switch to me to assess each option",
+      shortDescription: "switch to me to challenge and assess one option",
       context: (state) => {
-        const target = nextToAssess(state);
+        const target = state.alternatives.find((a) => a.id === targetId);
         return [
           "Conclusions of the discovery:",
           ...describeConclusions(brief),
@@ -108,7 +111,7 @@ export function createAlternativesPersonas(
           ),
         ];
       },
-      tools: [assessAlternative],
+      tools: [findSimilarCases(), assessAlternative(targetId)],
     },
     {
       name: "comparer",
@@ -117,8 +120,8 @@ export function createAlternativesPersonas(
         "Limits named by the client:",
         ...describeLimits(brief),
         "",
-        "The options:",
-        ...state.alternatives.flatMap(describeAssessed),
+        "The assessed options:",
+        ...assessed(state).flatMap(describeAssessed),
       ],
       tools: [compareAlternatives],
     },
@@ -138,15 +141,15 @@ export function createAlternativesPersonas(
   }));
 }
 
-export function describeAlternativesStep(brief: Brief) {
+export function describeAlternativesStep(brief: Brief, targetId = "") {
   const keys = brief.discoveries.map((d) => d.key).join(", ");
   return (state: AlternativesState): string => {
     switch (state.step) {
       case "proposer":
         return `Next step: call propose_alternatives once, with 3 to 4 options. Exactly one of them has "isBaseline": true and uses no AI. In "addresses", every option names the discoveries it acts on, using these keys only: ${keys}.`;
       case "assessor": {
-        const target = nextToAssess(state);
-        return `Next step: call assess_alternative for ${target?.id} "${target?.title}" only. Fill in every field.`;
+        const target = state.alternatives.find((a) => a.id === targetId);
+        return `Next step: first call find_similar_cases to look for failed cases of something similar to ${targetId} "${target?.title}" (search again with other words if needed), and think about why it could fail. Then call assess_alternative for ${targetId} only. Fill in every field.`;
       }
       case "comparer":
         return `Next step: call compare once, with one item for each of these options: ${needingTradeOffs(

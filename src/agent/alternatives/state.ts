@@ -29,7 +29,21 @@ export type Stakeholder = {
   role: StakeholderRole;
   change: string;
 };
-export type Risk = { risk: string; likelihood: Level; mitigation: string };
+/** A real case from the case library, and why it is mentioned. */
+export type CaseRef = {
+  caseId: string;
+  title: string;
+  note: string;
+  /** How similar the case is to the option, from 0 to 1. Not set for a case the model named. */
+  score?: number;
+};
+export type Risk = {
+  risk: string;
+  likelihood: Level;
+  mitigation: string;
+  /** A case where something like this option failed. */
+  failedCase?: CaseRef;
+};
 
 export type Assessment = {
   fixesRootCause: boolean;
@@ -51,6 +65,12 @@ export type Alternative = {
   /** True for the option without AI, to see whether AI is worth it at all. */
   isBaseline: boolean;
   addresses: Addressed[];
+  /** The cases the idea comes from. */
+  inspiredBy?: CaseRef[];
+  /** How many times the option was changed with cases that worked. */
+  revision?: number;
+  /** True once the cases support it well enough, or the rounds ran out. */
+  isFinal?: boolean;
   assessment?: Assessment;
   /** What you give up with this option, compared with the others. */
   tradeOffs?: string[];
@@ -124,13 +144,12 @@ export const initialAlternativesState: AlternativesState = {
   isFinished: false,
 };
 
-/** The alternative the assessor works on now. */
-export function nextToAssess(
-  state: AlternativesState,
-): Alternative | undefined {
-  return state.alternatives.find((a) => !a.assessment);
+/** The options that were assessed, which the comparison covers. */
+export function assessed(state: AlternativesState): Alternative[] {
+  return state.alternatives.filter((a) => a.assessment);
 }
 
+/** The assessed options that the comparison hasn't covered yet. */
 export function needingTradeOffs(state: AlternativesState): Alternative[] {
-  return state.alternatives.filter((a) => !a.tradeOffs);
+  return assessed(state).filter((a) => !a.tradeOffs);
 }

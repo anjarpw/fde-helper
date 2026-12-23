@@ -40,6 +40,8 @@ export type AlternativesRun = {
   limits: Limits;
   state: AlternativesState;
   turns: Turn[];
+  /** What each click's loop did, by part: "assess:a1" or "compare". */
+  history?: Record<string, Turn[]>;
 };
 
 type RunStore = {
@@ -55,12 +57,22 @@ type RunStore = {
   ) => string;
   /** Works on the run until it ends or needs answers. Does nothing without a connected LLM. */
   proceed: (id: string, answers?: Answer[]) => Promise<void>;
+  /** Raises the round limit by `extraRounds` and continues from the saved conclusions. */
+  extendRun: (id: string, extraRounds: number) => Promise<void>;
+  /** Runs one more round about a single open discovery. */
+  solveDiscovery: (id: string, key: string) => Promise<void>;
   pause: (id: string) => void;
   /** Starts proposing options for a finished discovery, from scratch. */
   startAlternatives: (id: string, limits: Limits) => void;
   /** Works on the options until they are compared. Does nothing without a connected LLM. */
   proceedAlternatives: (id: string) => Promise<void>;
   pauseAlternatives: (id: string) => void;
+  /** Assesses one option, when asked to. Several can run at once. */
+  assessAlternative: (id: string, alternativeId: string) => Promise<void>;
+  /** Compares the assessed options, when at least two are. */
+  compareAlternatives: (id: string) => Promise<void>;
+  /** What works in the background now, such as "<run id>:assess:a1" and "<run id>:compare". */
+  busy: Record<string, true>;
   remove: (id: string) => void;
   setDraft: (id: string, questionId: string, text: string) => void;
   /** Saves runs from an exported file, replacing saved runs that have the same id. */
@@ -205,8 +217,95 @@ export const useRunStore = create<RunStore>()((set, get) => {
   const changeAlternatives = (id: string, change: Partial<AlternativesRun>) =>
     update(id, (run) => withAlternatives(run, change));
 
+  /**
+   * One click's loop over the proposed options. It saves only its own part of the result, because
+   * assessments run side by side and each has been given the whole state.
+   */
+  const runAlternativesPart = async (
+    id: string,
+    part: string,
+    extra: { mode: "assess" | "compare"; alternativeId?: string },
+  ) => {
+    const key = `${alternativesKey(id)}:${part}`;
+    const label = `${id}:${part}`;
+    const run = get().runs[id];
+    const isReady =
+      run?.alternatives &&
+      (extra.mode === "assess"
+        ? true
+        : run.alternatives.state.alternatives.filter((a) => a.assessment)
+            .length >= 2);
+    if (!isReady || get().busy[label]) return;
+    set((store) => ({ busy: { ...store.busy, [label]: true } }));
+    try {
+      await runJob<AlternativesEvent>(id, {
+        key,
+        url: "/api/agent/alternatives",
+        isUnchanged: (before, now) =>
+          now.alternatives?.createdAt === before.alternatives?.createdAt,
+        body: (saved) => ({
+          problemStatement: saved.problemStatement,
+          discovery: saved.state,
+          limits: saved.alternatives?.limits,
+          state: saved.alternatives?.state,
+          ...extra,
+        }),
+        start: (saved) =>
+          withAlternatives(saved, {
+            message: "",
+            history: { ...saved.alternatives?.history, [part]: [] },
+          }),
+        apply: (saved, event) => {
+          const current = saved.alternatives?.state;
+          const history = saved.alternatives?.history ?? {};
+          const turns = history[part] ?? [];
+          switch (event.type) {
+            case "loopStarted":
+              return withAlternatives(saved, {
+                history: { ...history, [part]: addEvent(turns, event) },
+              });
+            case "loopFinished": {
+              if (!current) return {};
+              const found = event.state.alternatives;
+              const alternatives = current.alternatives.map((a) => {
+                const made = found.find((f) => f.id === a.id);
+                if (!made) return a;
+                return extra.mode === "assess"
+                  ? a.id === extra.alternativeId && made.assessment
+                    ? { ...a, assessment: made.assessment }
+                    : a
+                  : { ...a, tradeOffs: made.tradeOffs ?? a.tradeOffs };
+              });
+              return withAlternatives(saved, {
+                state: { ...current, alternatives },
+                history: { ...history, [part]: addEvent(turns, event) },
+              });
+            }
+            case "runEnded":
+              return event.status === "completed"
+                ? {}
+                : withAlternatives(saved, { message: event.reply });
+            case "runFailed":
+              return withAlternatives(saved, { message: event.error });
+            default:
+              return {};
+          }
+        },
+        isRunning: () => false,
+        fail: (saved, message) => withAlternatives(saved, { message }),
+      });
+    } finally {
+      set((store) => {
+        const busy = { ...store.busy };
+        delete busy[label];
+        return { busy };
+      });
+    }
+  };
+
   return {
     runs: {},
+    busy: {},
     restored: false,
     isStorageFull: false,
 
@@ -289,6 +388,42 @@ export const useRunStore = create<RunStore>()((set, get) => {
         fail: (_run, message) => ({ status: "failed", message }),
       }),
 
+    extendRun: (id, extraRounds) => {
+      const run = get().runs[id];
+      if (!run) return Promise.resolve();
+      // Exactly extraRounds more, starting at the current round.
+      const maxRounds = Math.min(10, run.state.round + extraRounds - 1);
+      update(id, (r) => ({
+        maxRounds,
+        status: "running",
+        message: "",
+        state: {
+          ...r.state,
+          isFinished: false,
+          step: "discovery",
+          focusKey: undefined,
+        },
+      }));
+      return get().proceed(id);
+    },
+
+    solveDiscovery: (id, key) => {
+      const run = get().runs[id];
+      if (!run) return Promise.resolve();
+      update(id, (r) => ({
+        maxRounds: Math.min(10, r.state.round),
+        status: "running",
+        message: "",
+        state: {
+          ...r.state,
+          isFinished: false,
+          step: "discovery",
+          focusKey: key,
+        },
+      }));
+      return get().proceed(id);
+    },
+
     startAlternatives: (id, limits) => {
       requests.get(alternativesKey(id))?.abort();
       update(id, () => ({
@@ -344,6 +479,15 @@ export const useRunStore = create<RunStore>()((set, get) => {
         fail: (run, message) =>
           withAlternatives(run, { status: "failed", message }),
       }),
+
+    assessAlternative: (id, alternativeId) =>
+      runAlternativesPart(id, `assess:${alternativeId}`, {
+        mode: "assess",
+        alternativeId,
+      }),
+
+    compareAlternatives: (id) =>
+      runAlternativesPart(id, "compare", { mode: "compare" }),
 
     pauseAlternatives: (id) => {
       changeAlternatives(id, { status: "paused", message: "" });

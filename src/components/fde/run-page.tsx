@@ -48,7 +48,8 @@ export function RunPage({ runId }: { runId: string }) {
 }
 
 function RunDetails({ run, isReady }: { run: SavedRun; isReady: boolean }) {
-  const { isStorageFull, proceed, pause } = useRunStore();
+  const { isStorageFull, proceed, pause, extendRun, solveDiscovery } =
+    useRunStore();
   const isConnecting = useLlmStore(
     (llm) => !llm.restored || llm.status === "connecting",
   );
@@ -100,11 +101,19 @@ function RunDetails({ run, isReady }: { run: SavedRun; isReady: boolean }) {
               className={primaryButton}
               onClick={() => void proceed(run.id)}
             >
-              Continue
+              Resume
             </button>
           )}
           {hasEnded && (
             <div className="flex shrink-0 flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                disabled={!isReady || run.maxRounds >= 10}
+                className={secondaryButton}
+                onClick={() => void extendRun(run.id, 1)}
+              >
+                Run 1 more round
+              </button>
               <Link href="/fde" className={secondaryButton}>
                 New discovery
               </Link>
@@ -162,6 +171,12 @@ function RunDetails({ run, isReady }: { run: SavedRun; isReady: boolean }) {
             <Findings
               discoveries={run.state.discoveries}
               conclusions={run.state.conclusions}
+              onSolve={
+                hasEnded || CAN_CONTINUE.includes(run.status)
+                  ? (key) => void solveDiscovery(run.id, key)
+                  : undefined
+              }
+              disabled={!isReady}
             />
           </div>
         )}

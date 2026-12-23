@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { CaseSearch } from "@/components/cases/case-search";
 
 export const metadata: Metadata = {
@@ -14,7 +15,9 @@ export default function CasesPage() {
         sourced cases by meaning, by keywords and by their details, and shows
         similar cases for each.
       </p>
-      <CaseSearch />
+      <Suspense>
+        <CaseSearch />
+      </Suspense>
     </main>
   );
 }

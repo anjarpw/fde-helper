@@ -21,7 +21,12 @@ export const agentStateSchema: z.ZodType<AgentState> = z.object({
     }),
   ),
   questions: z.array(
-    z.object({ id: z.string(), question: z.string(), discoveryKeys: weights, round }),
+    z.object({
+      id: z.string(),
+      question: z.string(),
+      discoveryKeys: weights,
+      round,
+    }),
   ),
   answers: z.array(answerSchema),
   conclusions: z.array(
@@ -37,4 +42,5 @@ export const agentStateSchema: z.ZodType<AgentState> = z.object({
   round,
   step: z.enum(["discovery", "questionaire", "analyzer"]),
   isFinished: z.boolean(),
+  focusKey: z.string().optional(),
 });
