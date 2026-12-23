@@ -73,6 +73,30 @@ npm.cmd run db:seed -- --match telco-00 --limit 6
 | `--db`, `--cache`, `--cases` | see above | Paths. |
 | `--refresh` | off | Ask the model again instead of using the kept answers. |
 
+## Concepts from graphify
+
+[graphify](https://github.com/safishamsi/graphify) is a tool that turns a folder of files into a knowledge graph. It reads every case file and pulls out the concepts the cases share: technologies (chatbot, computer vision), approaches (human in the loop, pilot before scale), benefits and failure modes (ransomware, algorithmic bias). It then groups the cases into communities. Its graph is kept in `src/database/graphify-out/`, which git ignores, and `db:graphify` reads it into the database:
+
+```bash
+npm run db:graphify            # after db:seed, with Ollama running (it embeds the connections' descriptions)
+npm run db:graphify -- --dry-run
+```
+
+It stores, for each case:
+
+- metadata `concepts`: the labels of its concepts, and `community`: the name of its community;
+- connections tagged `graphify-concepts` to the cases that share the most concepts with it, rare concepts counting more, weighted 0 to 1; and `graphify-pattern` to cases graphify found to follow the same pattern.
+
+Each run replaces everything it stored before and leaves the `similar-*` connections of `db:seed` as they are. Run it again after building the graphify graph again.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `--graph <path>` | `src/database/graphify-out/graph.json` | graphify's graph. |
+| `--neighbors <n>` | 5 | Connections kept for each case. |
+| `--min-weight <w>` | 0.25 | Leave out connections below this weight. |
+| `--embed-model`, `--ollama-url`, `--db` | as `db:seed` | Use the embedding model the database was seeded with. |
+| `--dry-run` | off | Only report what would be stored. |
+
 ## Why granite4.1:3b
 
 All the local models were tried on the three tasks: writing the context, picking keywords, and scoring 9 pairs of cases whose similarity was known.
@@ -100,6 +124,7 @@ BM25 matches whole lowercase words only: look them up first with `getAvailableBM
 ## Files
 
 - `ingestseed.ts`: the script.
+- `ingestgraphify.ts`: reads graphify's graph into the database.
 - `ingestion/cases.ts`: reads the case files, and serves them as the anchors' source.
 - `ingestion/enrich.ts`: the context and keywords.
 - `ingestion/indexers.ts`: what each index gets.

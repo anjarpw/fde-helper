@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "db:seed": "tsx --disable-warning=ExperimentalWarning src/database/ingestseed.ts",
+    "db:graphify": "tsx --disable-warning=ExperimentalWarning src/database/ingestgraphify.ts",
     "cases:mcp": "node --import tsx --disable-warning=ExperimentalWarning src/database/mcp.mts"
   },
   "dependencies": {
