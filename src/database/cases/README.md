@@ -25,7 +25,7 @@ Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix
 
 ## Case types
 
-The first five follow the case patterns used in FDE interview prep (based on public material about Wonderful's forward-deployed engineer loop). The last ten cover cases outside that list.
+The first five follow the case patterns used in FDE interview prep (based on public material about forward-deployed engineer loop). The last ten cover cases outside that list.
 
 | `case_type` | Pattern |
 | --- | --- |
