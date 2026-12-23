@@ -53,11 +53,13 @@ npm.cmd run db:seed -- --match telco-00 --limit 6
 
 - **Time:** on an RTX 3050 laptop GPU, each case takes about 5 seconds and each comparison about 2.5 seconds. All 572 cases take about 2 hours.
 - **Stopping and rerunning:** the model's answers are kept in `src/database/ingest-cache.sqlite`. You can stop with Ctrl+C at any time: the next run starts where the last one stopped. Running again after editing cases asks the model only about what changed.
-- **Changed or deleted cases:** a case whose file was deleted is removed from the database. The graph is rebuilt on every run, and replaced in one step at the end, so a run that stops halfway keeps the old graph.
+- **Only what is new:** a case that is already stored with the same text, with its keywords, vector and metadata, is left out, so a run after adding cases seeds only the new ones. The graph then compares only the pairs that involve a new or changed case (or one with no connection yet), and keeps the other connections. Use `--all` to seed and compare every case again.
+- **Changed or deleted cases:** a changed case is seeded again; a case whose file was deleted is removed from the database. The graph is replaced in one step at the end, so a run that stops halfway keeps the old graph.
 
 | Option | Default | |
 | --- | --- | --- |
 | `--only seed` or `--only graph` | both | Run one step. `graph` links every case that is already seeded. |
+| `--all` | off | Seed every case and compare every pair again, not only what is new or changed. |
 | `--match <text>` | all files | Only case files whose name contains the text. |
 | `--limit <n>` | all | Only the first n case files. |
 | `--model <name>` | `granite4.1:3b` | Writes the context and keywords. Or set `OLLAMA_MODEL`. |

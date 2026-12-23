@@ -3,6 +3,7 @@
  * at its file, with an enriched context, metadata, BM25 keywords, a vector, and a graph of similar cases.
  * Every model runs on the local Ollama. See src/database/README.md.
  */
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
@@ -58,6 +59,8 @@ const HELP = `Seeds the case database into SQLite, using the local Ollama.
   npm run db:seed -- [options]
 
   --only <step>         seed (anchors and indexes) or graph; both when left out
+  --all                 seed and compare every case again; by default only the cases that are new,
+                        changed or missing an index are seeded, and only their pairs compared
   --match <text>        only the case files whose name contains text, e.g. telco-05
   --limit <n>           only the first n case files (after --match)
   --model <name>        model for context and keywords        (default granite4.1:3b, or OLLAMA_MODEL)
@@ -77,6 +80,7 @@ const HELP = `Seeds the case database into SQLite, using the local Ollama.
 const { values: args, positionals } = parseArgs({
   options: {
     only: { type: "string" },
+    all: { type: "boolean", default: false },
     match: { type: "string" },
     limit: { type: "string" },
     model: {
@@ -132,6 +136,7 @@ if (args.only !== undefined && !["seed", "graph"].includes(args.only))
   throw new Error("--only must be seed or graph");
 const options = {
   steps: args.only ? [args.only] : ["seed", "graph"],
+  all: args.all!,
   model: args.model!,
   compareModel: args["compare-model"] ?? args.model!,
   embedModel: args["embed-model"]!,
@@ -214,6 +219,32 @@ function removeDeletedCases(db: DatabaseSync, files: string[]): number {
     )
     .run(CASE_SOURCE_TYPE, JSON.stringify(files));
   return Number(result.changes);
+}
+
+/**
+ * The case files already stored in full: an anchor whose source_hash (SHA-256 of the text, as ragall
+ * computes it) matches the file as it is now, with BM25 keywords, a vector and metadata.
+ */
+function seededFiles(db: DatabaseSync, cases: Case[]): Set<string> {
+  const rows = db
+    .prepare(
+      `SELECT a.source_key, a.source_hash FROM anchors a
+       WHERE a.source_type_key = ?
+         AND EXISTS (SELECT 1 FROM bm25_anchors b WHERE b.anchor_id = a.id)
+         AND EXISTS (SELECT 1 FROM vector_anchors v WHERE v.anchor_id = a.id)
+         AND EXISTS (SELECT 1 FROM metadata_anchors m WHERE m.anchor_id = a.id)`,
+    )
+    .all(CASE_SOURCE_TYPE) as { source_key: string; source_hash: string }[];
+  const hashOf = new Map(rows.map((row) => [row.source_key, row.source_hash]));
+  return new Set(
+    cases
+      .filter(
+        (item) =>
+          hashOf.get(item.file) ===
+          createHash("sha256").update(item.text, "utf8").digest("hex"),
+      )
+      .map((item) => item.file),
+  );
 }
 
 async function seed(db: DatabaseSync, cases: Case[]) {
@@ -362,7 +393,16 @@ function graphNodes(db: DatabaseSync, cases: Case[]): GraphNode[] {
   });
 }
 
-async function buildGraph(db: DatabaseSync, cases: Case[]) {
+/**
+ * Builds the graph of similar cases. With fresh (files seeded in this run), only the pairs with a case
+ * that was seeded now or has no connection yet are compared, and the other connections are kept; with
+ * fresh undefined (--all), or when the database has no graph yet, every pair is compared again.
+ */
+async function buildGraph(
+  db: DatabaseSync,
+  cases: Case[],
+  fresh: Set<string> | undefined,
+) {
   const documents = new OllamaEmbedder(ollama, options.embedModel, "document");
   const graph = new SqliteGraphAnchorRepo(
     db,
@@ -375,12 +415,51 @@ async function buildGraph(db: DatabaseSync, cases: Case[]) {
     );
     return;
   }
+  const connected = new Set(
+    (
+      db
+        .prepare(
+          `SELECT from_anchor_id AS id FROM graph_vertex_anchors WHERE tag LIKE 'similar-%'
+           UNION SELECT to_anchor_id FROM graph_vertex_anchors WHERE tag LIKE 'similar-%'`,
+        )
+        .all() as { id: string }[]
+    ).map((row) => row.id),
+  );
+  // only the new cases: those seeded now, and those with no connection (also from a run that stopped)
+  const changed =
+    fresh && connected.size
+      ? new Set(
+          nodes
+            .filter(
+              (node) =>
+                fresh.has(node.item.file) || !connected.has(node.anchorId),
+            )
+            .map((node) => node.anchorId),
+        )
+      : undefined;
+  if (changed?.size === 0) {
+    log(
+      `The graph already connects all ${nodes.length} seeded cases: nothing to compare (--all compares every pair again)`,
+    );
+    return;
+  }
   const candidates = selectCandidates(nodes, {
     neighbors: options.neighbors,
     sameIndustry: options.sameIndustry,
-  });
+  }).filter(
+    (candidate) =>
+      !changed ||
+      changed.has(candidate.a.anchorId) ||
+      changed.has(candidate.b.anchorId),
+  );
+  const seededNow = changed
+    ? nodes.filter((node) => fresh?.has(node.item.file)).length
+    : 0;
   log(
-    `Asking ${options.compareModel} to compare ${candidates.length} pairs of the ${nodes.length} seeded cases`,
+    changed
+      ? `Asking ${options.compareModel} to compare ${candidates.length} pairs with ${changed.size} of the ${nodes.length} seeded cases: ` +
+          `${seededNow} seeded in this run, ${changed.size - seededNow} with no connection yet (their earlier comparisons come from the cache)`
+      : `Asking ${options.compareModel} to compare ${candidates.length} pairs of the ${nodes.length} seeded cases`,
   );
 
   const connections: { from: string; vertex: GraphVertex }[] = [];
@@ -423,15 +502,22 @@ async function buildGraph(db: DatabaseSync, cases: Case[]) {
     },
   );
 
-  // replace the graph's connections all at once, so that a run that stops halfway leaves the old graph
+  // replace the connections all at once, so that a run that stops halfway leaves the old graph:
+  // every connection, or with changed only those of the new or changed cases
   const byAnchor = new Map<string, GraphVertex[]>();
   for (const { from, vertex } of connections)
     byAnchor.set(from, [...(byAnchor.get(from) ?? []), vertex]);
   db.exec("BEGIN IMMEDIATE");
   try {
-    db.prepare(
-      "DELETE FROM graph_vertex_anchors WHERE tag LIKE 'similar-%'",
-    ).run();
+    if (changed)
+      db.prepare(
+        `DELETE FROM graph_vertex_anchors WHERE tag LIKE 'similar-%'
+         AND (from_anchor_id IN (SELECT value FROM json_each(?)) OR to_anchor_id IN (SELECT value FROM json_each(?)))`,
+      ).run(JSON.stringify([...changed]), JSON.stringify([...changed]));
+    else
+      db.prepare(
+        "DELETE FROM graph_vertex_anchors WHERE tag LIKE 'similar-%'",
+      ).run();
     for (const [anchorId, vertices] of byAnchor)
       await graph.appendNewConnections(anchorId, vertices);
     db.exec("COMMIT");
@@ -473,10 +559,30 @@ async function main() {
   if (options.limit) cases = cases.slice(0, options.limit);
   log(`${cases.length} of ${files.length} case files, into ${options.db}`);
 
-  if (options.steps.includes("seed")) await seed(db, cases);
+  // by default only what is new or changed: a case stored in full with the same text is left as it is
+  const done = options.all ? new Set<string>() : seededFiles(db, cases);
+  const pending = cases.filter((item) => !done.has(item.file));
+  if (done.size)
+    log(
+      `${done.size} cases are already seeded and unchanged, left out (--all seeds them again)`,
+    );
+  if (options.steps.includes("seed")) {
+    if (pending.length) await seed(db, pending);
+    else log("Nothing to seed");
+  }
   // the graph links every seeded case, also those seeded by an earlier run
   if (options.steps.includes("graph"))
-    await buildGraph(db, loadCases(options.cases));
+    await buildGraph(
+      db,
+      loadCases(options.cases),
+      options.all
+        ? undefined
+        : new Set(
+            options.steps.includes("seed")
+              ? pending.map((item) => item.file)
+              : [],
+          ),
+    );
 
   const count = (sql: string) => (db.prepare(sql).get() as { n: number }).n;
   log(

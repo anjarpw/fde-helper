@@ -45,3 +45,6 @@ next-env.d.ts
 /src/database/*.sqlite-shm
 /src/database/*.sqlite-wal
 /src/database/*.sqlite-journal
+
+# graphify knowledge graph (generated locally)
+graphify-out/
