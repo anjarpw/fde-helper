@@ -2,7 +2,7 @@
 
 Real, sourced case studies for FDE and product practice. Each file is one case: a problem with data points, the initiative taken, and the measured impact, with a link for every figure.
 
-Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix `telco`; banking, insurance, payments and lending use `banking`; electricity, gas, oil and charging use `energy`; hospitals, clinics and public health use `health`; water, waste, nature, air and weather use `environment`; public services, tax, benefits and city government use `government`; schools, universities, tutoring and exams use `education`.
+Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix `telco`; banking, insurance, payments and lending use `banking`; electricity, gas, oil and charging use `energy`; hospitals, clinics and public health use `health`; water, waste, nature, air and weather use `environment`; public services, tax, benefits and city government use `government`; schools, universities, tutoring and exams use `education`; advertising, selling and bids use `marketing`; hotels, restaurants, airlines, airports and destinations use `hospitality`. Other prefixes: `legal`, `manufacturing`, `construction` (with property), `pharma`, `hr`, `logistics`, `retail`, `media`, `mining`, `agriculture` and `technology` (with business services). Files with the keyword `short case` come from a list with one or two lines for each company, so they have little detail.
 
 ## Frontmatter
 
@@ -25,7 +25,7 @@ Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix
 
 ## Case types
 
-The first five follow the case patterns used in FDE interview prep (based on public material about Wonderful's forward-deployed engineer loop). The last seven cover cases outside that list.
+The first five follow the case patterns used in FDE interview prep (based on public material about Wonderful's forward-deployed engineer loop). The last ten cover cases outside that list.
 
 | `case_type` | Pattern |
 | --- | --- |
@@ -40,6 +40,9 @@ The first five follow the case patterns used in FDE interview prep (based on pub
 | `monitoring-and-detection-ai` | AI that watches land, sea, air or weather and warns the people who can act |
 | `learning-and-assessment-ai` | AI that teaches, helps a teacher or tutor, or marks student work |
 | `student-selection-ai` | Using AI to rank or select students: early warning, admissions and calculated grades |
+| `marketing-and-sales-growth` | Growing sales with better targeting, content, offers or measurement, with or without AI |
+| `operations-planning-ai` | AI that plans staff, food, gates, routes or stock, so that less is wasted and less is late |
+| `factory-and-site-ai` | AI in factories, mines and building sites: machine care, quality checks, self-driving machines and progress |
 | `business-transformation` | Non-AI or broader change: business model, pricing, organization, digital |
 
 ## Evidence rules
