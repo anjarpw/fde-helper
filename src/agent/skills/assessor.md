@@ -38,13 +38,12 @@ type Assessment = {
 };
 ```
 
-## Look for failures first
+## Find the weaknesses
 
-Before you assess, call `find_similar_cases` at least twice, and look for cases where something similar failed, was cancelled, cost far more than planned or did not give the benefit. Search with words such as "failed", "abandoned" or "did not deliver", together with the kind of solution and the industry. Search again with other words if nothing fits.
+Before you assess, list for yourself every way the option can fail: technically, with the people who have to use or pay for it, with the data it needs, and with the client's limits.
 
-- Compare the failed cases with this option: what went wrong there, and could the same happen for this client? Use what you find as risks, with the case named and what happened, and as assumptions to check.
-- When a risk comes from a failed case, put the case in that risk's `failedCase`, with `caseId` exactly as `find_similar_cases` gave it and one sentence on what went wrong there. The client sees it as a link, in the words "but a case failed with this approach". Use it only for a case that really failed in a similar way.
-- Say what a company or product does when you name it. Use only what the case results say. Never invent a case or a figure. If no similar failure is found, say so in a risk or an assumption, and do not claim the option is safe because of it.
+- Put each concern in `risks`, one concern per risk, in plain words that say what goes wrong, such as "agents stop trusting the drafts and ignore them". The app then looks for a real failed case like each risk and shows it next to the risk, so write the risk specifically.
+- Do not search for cases and do not name any. Never invent a case or a figure.
 - Challenge the option's claims: ask what has to be true for the benefit to happen, who gains nothing or loses, what the option leaves unsolved, and what the option hides under "AI will handle it". Where the conclusions do not confirm it, put it in `assumptions`.
 - Do not mark `fixesRootCause` true, or the benefit "high", unless the conclusions support it. When in doubt, choose the lower level and say why.
 

@@ -101,7 +101,7 @@ function AlternativesDetails({
           window.scrollTo({ top: 0 });
         }}
       />
-      <main className="mx-auto w-full max-w-3xl space-y-8 px-4 py-8 md:px-8">
+      <main className="mx-auto w-full md:w-[80%] space-y-8 px-4 py-8 md:px-8">
         <div className="space-y-3">
           <Link
             href={`/fde/${run.id}`}

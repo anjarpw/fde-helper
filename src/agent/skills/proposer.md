@@ -35,7 +35,7 @@ type ProposedAlternative = {
 
 ## Cases
 
-- Do not search for cases and do not name any. After you answer, the app looks up the cases most like each option and links them. Never invent a case, a figure or a source.
+- Do not search for cases. After you propose, the app finds real cases that worked and are similar to each option, and asks you to improve that option with them, one at a time. Never invent a case, a figure or a source.
 - Do not assess the options. A later step does that, when the client asks for it.
 
 ## Example

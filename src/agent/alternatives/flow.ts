@@ -7,7 +7,9 @@ import {
   createAlternativesPersonas,
   describeAlternativesStep,
 } from "./personas";
+import { positiveCases, type ScoredCase } from "./tools";
 import {
+  type Alternative,
   assessed,
   initialAlternativesState,
   needingTradeOffs,
@@ -42,18 +44,20 @@ async function run(
   state: AlternativesState,
   targetId: string,
   isDone: (state: AlternativesState) => boolean,
+  refining?: ScoredCase[],
+  round = 1,
 ): Promise<Outcome> {
   const result = await runLoop({
     model,
-    personas: createAlternativesPersonas(brief, targetId),
+    personas: createAlternativesPersonas(brief, targetId, refining),
     problemStatement,
     initialState: state,
     maxLoop: MAX_LOOP,
     isDone,
-    roundOf: () => 1,
+    roundOf: () => round,
     ownCall: () => null,
-    nextStep: describeAlternativesStep(brief, targetId),
-    retryTemplate: alternativesRetryTemplate,
+    nextStep: describeAlternativesStep(brief, targetId, refining),
+    retryTemplate: (s) => alternativesRetryTemplate(s, refining),
     onEvent,
   });
   const done = isDone(result.state);
@@ -61,14 +65,66 @@ async function run(
   return { status, state: result.state, reply: result.reply };
 }
 
-/** The proposer: looks for similar cases, then proposes the options. Nothing is assessed. */
-export function runAlternatives(options: AlternativesOptions) {
-  return run(
-    options,
-    { ...(options.initialState ?? initialAlternativesState), step: "proposer" },
-    "",
-    (state) => state.alternatives.length > 0,
-  );
+/** How many times each option may be improved with cases that worked. */
+export const MAX_REFINEMENTS = 3;
+
+const patch = (
+  state: AlternativesState,
+  id: string,
+  change: Partial<Alternative>,
+): AlternativesState => ({
+  ...state,
+  alternatives: state.alternatives.map((a) =>
+    a.id === id ? { ...a, ...change } : a,
+  ),
+});
+
+/**
+ * The proposer: proposes fresh options, then improves each with the cases that worked and are most
+ * like it, at most MAX_REFINEMENTS times, until the model finds that enough. Nothing is assessed.
+ * Given a state with options, it goes on improving those that are not final.
+ */
+export async function runAlternatives(
+  options: AlternativesOptions,
+): Promise<Outcome> {
+  const start: AlternativesState = {
+    ...(options.initialState ?? initialAlternativesState),
+    step: "proposer",
+  };
+  let outcome: Outcome =
+    start.alternatives.length > 0
+      ? { status: "completed", state: start, reply: "" }
+      : await run(options, start, "", (s) => s.alternatives.length > 0);
+  if (outcome.status !== "completed") return outcome;
+  let state = outcome.state;
+  for (let round = 1; round <= MAX_REFINEMENTS; round++) {
+    for (const { id } of state.alternatives) {
+      const option = state.alternatives.find((a) => a.id === id)!;
+      if (option.isFinal || (option.revision ?? 0) >= round) continue;
+      const cases = await positiveCases(option);
+      // Nothing similar enough worked before, so cases can't add to it.
+      if (cases.length === 0) {
+        state = patch(state, id, { isFinal: true });
+        continue;
+      }
+      outcome = await run(
+        options,
+        state,
+        id,
+        (s) =>
+          (s.alternatives.find((a) => a.id === id)?.revision ?? 0) >= round,
+        cases,
+        round + 1,
+      );
+      // What is done so far is kept, so a later run goes on from there.
+      if (outcome.status !== "completed") return outcome;
+      state = outcome.state;
+      if (round === MAX_REFINEMENTS)
+        state = patch(state, id, { isFinal: true });
+    }
+    if (state.alternatives.every((a) => a.isFinal)) break;
+  }
+  return { status: "completed", state, reply: outcome.reply };
 }
 
 /** The assessor: checks one option, when asked to. */

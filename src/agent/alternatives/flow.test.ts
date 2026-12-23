@@ -1,15 +1,26 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { scriptedModel, type Reply } from "@/test/scripted-model";
 import type { LoopEvent } from "../events";
 import { runAlternatives, runAssessment, runComparison } from "./flow";
 import { noLimits, type AlternativesState, type Brief } from "./state";
 
-const found = vi.hoisted(() => ({ similarities: [0.8, 0.3] }));
+type Found = { similarity: number; outcome: string };
+// The default: of the cases that worked and are at least 50% similar, case-1, case-3 and case-4 are
+// the top 3; case-2 failed, case-5 is the fourth and case-6 is not similar enough.
+const DEFAULT_FOUND: Found[] = [
+  { similarity: 0.8, outcome: "positive" },
+  { similarity: 0.9, outcome: "negative" },
+  { similarity: 0.6, outcome: "positive" },
+  { similarity: 0.55, outcome: "positive" },
+  { similarity: 0.51, outcome: "positive" },
+  { similarity: 0.3, outcome: "positive" },
+];
+const found = vi.hoisted(() => ({ hits: [] as Found[] }));
 
 vi.mock("@/database/retrieval", () => {
   const hit = {
     id: "case-1",
-    title: "Parcel tracker that failed",
+    title: "Parcel tracker",
     company: "Acme",
     industry: "Logistics",
     year: "2021",
@@ -23,10 +34,11 @@ vi.mock("@/database/retrieval", () => {
     CaseLibrary: {
       open: () => ({
         search: async () => ({
-          hits: found.similarities.map((similarity, i) => ({
+          hits: found.hits.map(({ similarity, outcome }, i) => ({
             ...hit,
             id: `case-${i + 1}`,
             title: `${hit.title} ${i + 1}`,
+            outcome,
             match: { similarity, keywords: ["parcel"] },
           })),
         }),
@@ -84,10 +96,32 @@ const assessment = {
   reversibility: "easy",
 };
 
-/** Proposes three options. */
-function proposerModel(steps: string[] = []) {
+/**
+ * Proposes three options, then improves each with the first case it is given, and finds that
+ * enough after `enoughAfter` improvements.
+ */
+function proposerModel(steps: string[] = [], enoughAfter = 1) {
+  const revisions: Record<string, number> = {};
   return scriptedModel((nextStep): Reply => {
     steps.push(nextStep);
+    const refining =
+      /refine_alternative once for (a\d+), .*? in (case-\d+)/.exec(nextStep);
+    if (refining) {
+      const [, id, caseId] = refining;
+      revisions[id] = (revisions[id] ?? 0) + 1;
+      return {
+        name: "refine_alternative",
+        args: {
+          title: `Better ${id}`,
+          approach: `Do it as ${caseId} did.`,
+          borrowed: [
+            { caseId, note: "Rolled it out courier by courier." },
+            { caseId: "case-404", note: "Not listed." },
+          ],
+          enough: revisions[id] >= enoughAfter ? "true" : "false",
+        },
+      };
+    }
     return {
       name: "propose_alternatives",
       args: {
@@ -124,7 +158,11 @@ const withAssessed = (state: AlternativesState, ids: string[]) => ({
 });
 
 describe("the alternatives loops", () => {
-  it("proposes after looking for similar cases, and assesses nothing", async () => {
+  beforeEach(() => {
+    found.hits = DEFAULT_FOUND;
+  });
+
+  it("proposes, then improves each option with cases, and assesses nothing", async () => {
     const calls: string[] = [];
     const result = await runAlternatives({
       model: proposerModel(),
@@ -136,7 +174,12 @@ describe("the alternatives loops", () => {
       },
     });
     expect(result.status).toBe("completed");
-    expect(calls).toEqual(["propose_alternatives"]);
+    expect(calls).toEqual([
+      "propose_alternatives",
+      "refine_alternative",
+      "refine_alternative",
+      "refine_alternative",
+    ]);
     expect(result.state.step).toBe("proposer");
     expect(result.state.alternatives.map((a) => a.assessment)).toEqual([
       undefined,
@@ -155,7 +198,7 @@ describe("the alternatives loops", () => {
       alternativeId: "a2",
     });
     expect(result.status).toBe("completed");
-    expect(steps[0]).toContain('"AI replies"');
+    expect(steps[0]).toContain('"Better a2"');
     const [a1, a2, a3] = result.state.alternatives;
     expect(a1.assessment).toBeUndefined();
     expect(a3.assessment).toBeUndefined();
@@ -168,26 +211,72 @@ describe("the alternatives loops", () => {
     });
   });
 
-  it("links each option to the cases that are at least 50% similar, with the score", async () => {
-    found.similarities = [0.8, 0.6, 0.3];
-    const state = await proposed();
-    for (const a of state.alternatives)
-      expect(a.inspiredBy?.map((c) => [c.caseId, c.score])).toEqual([
-        ["case-1", 0.8],
-        ["case-2", 0.6],
-      ]);
-    expect(state.alternatives[0].inspiredBy?.[0].title).toBe(
-      "Parcel tracker that failed 1",
-    );
-    expect(state.alternatives[0].inspiredBy?.[0].note).toContain("parcel");
+  it("gives the model only the top 3 cases that worked and are similar enough", async () => {
+    const steps: string[] = [];
+    await runAlternatives({
+      model: proposerModel(steps),
+      problemStatement: "Parcel emails",
+      brief,
+    });
+    const refine = steps.find((step) => step.includes("refine_alternative"));
+    expect(refine).toContain("case-1, case-3, case-4.");
   });
 
-  it("takes the best case, however low, when none is 50% similar", async () => {
-    found.similarities = [0.1, 0.3, 0.2];
+  it("links the cases the model took from, with their score, and nothing else", async () => {
     const state = await proposed();
-    expect(state.alternatives[0].inspiredBy?.map((c) => c.score)).toEqual([
-      0.3,
+    const a2 = state.alternatives[1];
+    expect(a2).toMatchObject({
+      title: "Better a2",
+      approach: "Do it as case-1 did.",
+      revision: 1,
+      isFinal: true,
+    });
+    expect(a2.inspiredBy).toEqual([
+      {
+        caseId: "case-1",
+        title: "Parcel tracker 1",
+        score: 0.8,
+        note: "Rolled it out courier by courier.",
+      },
     ]);
+  });
+
+  it("improves an option at most 3 times", async () => {
+    const calls: string[] = [];
+    const result = await runAlternatives({
+      model: proposerModel([], 99),
+      problemStatement: "Parcel emails",
+      brief,
+      onEvent: (e) => {
+        if (e.type === "loopFinished")
+          calls.push(...e.calls.map((c) => c.name));
+      },
+    });
+    expect(result.status).toBe("completed");
+    expect(calls.filter((c) => c === "refine_alternative")).toHaveLength(9);
+    for (const a of result.state.alternatives)
+      expect(a).toMatchObject({ revision: 3, isFinal: true });
+  });
+
+  it("keeps an option as proposed when no case that worked is similar enough", async () => {
+    found.hits = [
+      { similarity: 0.9, outcome: "negative" },
+      { similarity: 0.4, outcome: "positive" },
+    ];
+    const steps: string[] = [];
+    const result = await runAlternatives({
+      model: proposerModel(steps),
+      problemStatement: "Parcel emails",
+      brief,
+    });
+    expect(steps.some((step) => step.includes("refine_alternative"))).toBe(
+      false,
+    );
+    expect(result.state.alternatives[1]).toMatchObject({
+      title: "AI replies",
+      isFinal: true,
+    });
+    expect(result.state.alternatives[1].inspiredBy).toBeUndefined();
   });
 
   it("assesses an option again, replacing the old assessment", async () => {
@@ -205,22 +294,18 @@ describe("the alternatives loops", () => {
     });
   });
 
-  it("looks for failed cases before assessing", async () => {
+  it("asks for the weaknesses, then backs each risk with a similar failed case", async () => {
     const calls: string[] = [];
-    let searched = false;
+    const initialState = await proposed();
     const result = await runAssessment({
       model: scriptedModel((nextStep, system): Reply => {
-        expect(nextStep).toContain("failed cases");
+        expect(nextStep).toContain("weaknesses");
         expect(system).toContain("devil's advocate");
-        if (!searched) {
-          searched = true;
-          return { name: "find_similar_cases", args: { query: "failed" } };
-        }
         return { name: "assess_alternative", args: assessment };
       }),
       problemStatement: "x",
       brief,
-      initialState: await proposed(),
+      initialState,
       alternativeId: "a2",
       onEvent: (e) => {
         if (e.type === "loopFinished")
@@ -228,7 +313,34 @@ describe("the alternatives loops", () => {
       },
     });
     expect(result.status).toBe("completed");
-    expect(calls).toEqual(["find_similar_cases", "assess_alternative"]);
+    expect(calls).toEqual(["assess_alternative"]);
+    // case-2 is the only one that failed, and it is 90% similar.
+    expect(
+      result.state.alternatives[1].assessment?.risks[0].failedCase,
+    ).toEqual({
+      caseId: "case-2",
+      title: "Parcel tracker 2",
+      score: 0.9,
+      note: "ctx",
+    });
+  });
+
+  it("links no failed case to a risk when none is similar enough", async () => {
+    const initialState = await proposed();
+    found.hits = [
+      { similarity: 0.4, outcome: "negative" },
+      { similarity: 0.9, outcome: "positive" },
+    ];
+    const result = await runAssessment({
+      model: assessModel(),
+      problemStatement: "x",
+      brief,
+      initialState,
+      alternativeId: "a2",
+    });
+    expect(
+      result.state.alternatives[1].assessment?.risks[0].failedCase,
+    ).toBeUndefined();
   });
 
   it("names the values it can't read", async () => {
@@ -308,6 +420,11 @@ describe("the alternatives loops", () => {
 });
 
 describe("runAlternatives", () => {
+  // No case is similar enough, so these test the proposal alone.
+  beforeEach(() => {
+    found.hits = [];
+  });
+
   it("asks again until exactly one option is without AI, and ignores unknown keys", async () => {
     const errors: unknown[] = [];
     let tries = 0;

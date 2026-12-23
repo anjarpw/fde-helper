@@ -11,6 +11,7 @@ import {
   type AlternativesState,
   type Assessment,
   type CaseRef,
+  type Risk,
 } from "./state";
 
 const MIN_ALTERNATIVES = 3;
@@ -18,7 +19,6 @@ const MIN_ALTERNATIVES = 3;
 const MIN_USABLE = 2;
 const MAX_ALTERNATIVES = 4;
 const MAX_ITEMS = 5;
-const MAX_CASES = 5;
 const CASE_TEXT = 500;
 
 // The schemas become JSON Schema for the model, which can't express transforms. Small models
@@ -94,86 +94,16 @@ function summariseCase(hit: CaseHit) {
   };
 }
 
-/** Looks up real cases in the case library, to ground the ideas. It never changes the state. */
-export const MAX_SEARCHES = 3;
-
-/** One per run: a small model may search again and again, so the searches are counted. */
-export const findSimilarCases = () => {
-  let searches = 0;
-  return generateTool(
-    "find_similar_cases",
-    `Search the library of real industry cases, successes and failures, for cases similar to an idea or a problem. At most ${MAX_SEARCHES} searches, then go on to your answer.`,
-    z.object({
-      query: text.describe(
-        "What to look for, in plain words: the problem, the kind of solution or the industry",
-      ),
-    }),
-    async ({ query }, state: AlternativesState) => {
-      if (++searches > MAX_SEARCHES)
-        return {
-          state,
-          output: {
-            cases: [],
-            note: `No more searches (the limit is ${MAX_SEARCHES}). Use the cases you already have and make your answer call now.`,
-          },
-        };
-      try {
-        const { hits } = await CaseLibrary.open().search({
-          text: query,
-          limit: MAX_CASES,
-        });
-        return {
-          state,
-          output: {
-            cases: hits.map(summariseCase),
-            ...(hits.length === 0 && {
-              note: "No case found. Try other words, or go on without a case.",
-            }),
-          },
-        };
-      } catch (error) {
-        return {
-          state,
-          output: {
-            cases: [],
-            note: `The case library is not available (${(error as Error).message}). Go on without cases and do not invent any.`,
-          },
-        };
-      }
-    },
-  );
-};
-
 const caseParam = z.object({
-  caseId: text.describe(
-    "The id of the case, exactly as find_similar_cases gave it",
-  ),
+  caseId: text.describe("The id of the case, exactly as listed"),
   note: text.describe(
     "In one sentence: what the case did or what went wrong there",
   ),
 });
 
-/** Keeps the references to cases that exist. The title is the library's, not the model's. */
-async function checkCases(
-  refs: { caseId: string; note: string }[],
-): Promise<{ kept: Map<string, CaseRef>; unknown: string[] }> {
-  const kept = new Map<string, CaseRef>();
-  const unknown: string[] = [];
-  let library: CaseLibrary | undefined;
-  try {
-    library = CaseLibrary.open();
-  } catch {
-    // Without the library nothing can be checked, and nothing is linked.
-  }
-  for (const { caseId, note } of refs) {
-    const found = library
-      ? await library.getCase(caseId).catch(() => undefined)
-      : undefined;
-    if (found) kept.set(caseId, { caseId, title: found.title, note });
-    else unknown.push(caseId);
-  }
-  return { kept, unknown };
-}
+/** The similarity of the meaning, from 0 to 1. */
+const similarity = (hit: CaseHit) =>
+  Math.min(1, Math.max(0, hit.match.similarity ?? 0));
 
 /** A case counts as similar to an option from this score on. */
 export const SIMILAR_ENOUGH = 0.5;
@@ -205,7 +135,7 @@ export async function positiveCases(
       .map((hit) => ({
         id: hit.id,
         title: hit.title,
-        score: Math.min(1, Math.max(0, hit.match.similarity ?? 0)),
+        score: similarity(hit),
         summary: summariseCase(hit),
       }))
       .filter((c) => c.score >= SIMILAR_ENOUGH)
@@ -404,11 +334,6 @@ const assessParam = z.object({
         risk: text.describe("What could go wrong"),
         likelihood: word(LEVELS),
         mitigation: text.describe("How to reduce it"),
-        failedCase: caseParam
-          .optional()
-          .describe(
-            "A case from find_similar_cases where something like this option failed, and what happened",
-          ),
       }),
     )
     .describe("What could go wrong"),
@@ -418,10 +343,7 @@ const assessParam = z.object({
   reversibility: word(REVERSIBILITIES, "How hard it is to undo"),
 });
 
-function readAssessment(
-  param: z.infer<typeof assessParam>,
-  cases: Map<string, CaseRef>,
-): Assessment {
+function readAssessment(param: z.infer<typeof assessParam>): Assessment {
   const read = new Reader();
   const assessment: Assessment = {
     fixesRootCause: read.flag(param.fixesRootCause, "fixesRootCause"),
@@ -450,14 +372,10 @@ function readAssessment(
       ...s,
       role: read.oneOf(STAKEHOLDER_ROLES, s.role, `stakeholders[${i}].role`),
     })),
-    risks: param.risks.slice(0, MAX_ITEMS).map(({ failedCase, ...r }, i) => {
-      const linked = failedCase && cases.get(failedCase.caseId);
-      return {
-        ...r,
-        likelihood: read.oneOf(LEVELS, r.likelihood, `risks[${i}].likelihood`),
-        ...(linked && { failedCase: linked }),
-      };
-    }),
+    risks: param.risks.slice(0, MAX_ITEMS).map((r, i) => ({
+      ...r,
+      likelihood: read.oneOf(LEVELS, r.likelihood, `risks[${i}].likelihood`),
+    })),
     assumptions: param.assumptions.slice(0, MAX_ITEMS),
     reversibility: read.oneOf(
       REVERSIBILITIES,
@@ -469,6 +387,50 @@ function readAssessment(
   return assessment;
 }
 
+/**
+ * Backs each risk with the failed case most like it, found by the app: the best one at least
+ * SIMILAR_ENOUGH similar, or none. A case backs one risk only.
+ */
+export async function withFailedCases(
+  option: Pick<Alternative, "title" | "approach">,
+  risks: Risk[],
+): Promise<Risk[]> {
+  let library: CaseLibrary;
+  try {
+    library = CaseLibrary.open();
+  } catch {
+    return risks;
+  }
+  const used = new Set<string>();
+  const backed: Risk[] = [];
+  for (const risk of risks) {
+    const hits = await library
+      .search({ text: `${option.title}: ${risk.risk}`, limit: 20 })
+      .then((r) => r.hits)
+      .catch(() => []);
+    const best = hits
+      .filter((hit) => hit.outcome === "negative" && !used.has(hit.id))
+      .map((hit) => ({ hit, score: similarity(hit) }))
+      .filter((c) => c.score >= SIMILAR_ENOUGH)
+      .sort((a, b) => b.score - a.score)[0];
+    if (!best) {
+      backed.push(risk);
+      continue;
+    }
+    used.add(best.hit.id);
+    backed.push({
+      ...risk,
+      failedCase: {
+        caseId: best.hit.id,
+        title: best.hit.title,
+        score: best.score,
+        note: clip(best.hit.context || best.hit.sections.impact),
+      },
+    });
+  }
+  return backed;
+}
+
 /** Assesses the one option with this id, whatever the others are. */
 export function assessAlternative(targetId: string) {
   return generateTool(
@@ -478,10 +440,11 @@ export function assessAlternative(targetId: string) {
     async (param, state: AlternativesState) => {
       const target = state.alternatives.find((a) => a.id === targetId);
       if (!target) throw new Error(`There is no option ${targetId}.`);
-      const cases = await checkCases(
-        param.risks.flatMap((r) => (r.failedCase ? [r.failedCase] : [])),
-      );
-      const assessment = readAssessment(param, cases.kept);
+      const read = readAssessment(param);
+      const assessment = {
+        ...read,
+        risks: await withFailedCases(target, read.risks),
+      };
       const alternatives = state.alternatives.map((a) =>
         a === target ? { ...a, assessment } : a,
       );
@@ -489,9 +452,6 @@ export function assessAlternative(targetId: string) {
         state: { ...state, alternatives },
         output: {
           assessed: target.id,
-          ...(cases.unknown.length > 0 && {
-            ignored: `not case ids, so not linked: ${cases.unknown.join(", ")}`,
-          }),
         },
       };
     },

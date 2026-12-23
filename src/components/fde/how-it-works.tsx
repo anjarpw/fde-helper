@@ -18,13 +18,23 @@ export function HowItWorks({ run }: { run?: AlternativesRun }) {
       </summary>
       <div className="mt-3 space-y-3">
         <p>
-          {hasProposed ? "The proposer did" : "The proposer does"} this in two
-          steps. First an AI model proposes 3 to 4 options that are clearly
-          different, exactly one of them without AI. Then the app, not the
-          model, looks in the case library for the cases most like each option.
-          It links every case that is at least 50% similar, or, when none is,
-          the single best one, however low its score. Nothing is assessed yet:
-          you ask for that option by option.
+          {hasProposed ? "The proposer did" : "The proposer does"} this in
+          rounds. First an AI model proposes 3 to 4 fresh options that are
+          clearly different, exactly one of them without AI. Then, for each
+          option, the app looks in the case library for cases that worked and
+          are at least 50% similar to it, and keeps the top 3. The model
+          rewrites the option with approaches from those cases, and says whether
+          that is enough. If it is not, the app looks again with the new text,
+          up to 3 times per option. An option with no case similar enough stays
+          as proposed. Nothing is assessed yet: you ask for that option by
+          option.
+        </p>
+        <p>
+          <span className="font-medium">The assessor</span> does the opposite.
+          The model plays devil&apos;s advocate and lists the option&apos;s
+          weaknesses and concerns as risks. Then, for each risk, the app looks
+          for a real case that failed in a similar way, and shows the most
+          similar one next to the risk, only when it is at least 50% similar.
         </p>
         <p>
           <span className="font-medium">The case library</span> holds 745 real,
@@ -59,11 +69,18 @@ export function HowItWorks({ run }: { run?: AlternativesRun }) {
         </p>
         {options.length > 0 && (
           <div className="space-y-1.5">
-            <h3 className="font-medium">Cases found for each option</h3>
+            <h3 className="font-medium">Cases each option took from</h3>
             <ul className="list-disc space-y-1 pl-5">
               {options.map((option) => (
                 <li key={option.id}>
                   {option.title}
+                  {option.revision ? (
+                    <span className={muted}>
+                      {" "}
+                      (improved {option.revision}{" "}
+                      {option.revision === 1 ? "time" : "times"})
+                    </span>
+                  ) : null}
                   <ul className="mt-1 space-y-0.5 pl-4">
                     {option.inspiredBy?.map((c) => (
                       <li key={c.caseId}>

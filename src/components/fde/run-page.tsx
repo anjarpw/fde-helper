@@ -77,7 +77,7 @@ function RunDetails({ run, isReady }: { run: SavedRun; isReady: boolean }) {
           window.scrollTo({ top: 0 });
         }}
       />
-      <main className="mx-auto w-full max-w-3xl space-y-8 px-4 py-8 md:px-8">
+      <main className="mx-auto w-full md:w-[80%] space-y-8 px-4 py-8 md:px-8">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 space-y-1">
             <h1 className="text-2xl font-semibold">Discovery</h1>

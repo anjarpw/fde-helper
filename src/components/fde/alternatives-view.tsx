@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { Modal } from "@/components/modal";
 import { CaseCard } from "@/components/cases/case-card";
 import type { CaseHit } from "@/database/retrieval";
 import type { CaseResponse } from "@/lib/case-search-types";
 import type { CaseRef } from "@/agent/alternatives/state";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Alternative, Brief } from "@/agent/alternatives/state";
 import {
   PRIORITIES,
@@ -50,31 +51,9 @@ export function AlternativesView({
   const assessed = sorted.filter((a) => a.assessment);
 
   const canCompare = assessed.length >= 2 && canRun && !isComparing;
+  const compared = assessed.some((a) => a.tradeOffs);
   return (
     <div className="space-y-10">
-      <section aria-labelledby="compare-title" className="space-y-2">
-        <h2 id="compare-title" className="text-lg font-medium">
-          Compare
-        </h2>
-        <p className="text-sm">
-          Assess the options you care about, then compare them. Comparing needs
-          at least two assessed options.
-        </p>
-        <button
-          type="button"
-          disabled={!canCompare}
-          className={primaryButton}
-          onClick={onCompare}
-        >
-          {isComparing ? "Comparing…" : "Compare"}
-        </button>
-        <HistoryButton title="Comparison history" turns={history.compare} />
-        {assessed.length < 2 && (
-          <p className={muted}>
-            {assessed.length} of 2 assessed options needed.
-          </p>
-        )}
-      </section>
       {assessed.length > 0 && (
         <section aria-labelledby="comparison-title" className="space-y-4">
           <div className="space-y-3">
@@ -112,7 +91,7 @@ export function AlternativesView({
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-xl text-left text-sm">
+            <table className="w-full min-w-3xl text-left text-sm">
               <thead className={`text-xs ${muted}`}>
                 <tr className="border-b border-zinc-200 dark:border-zinc-800">
                   <th scope="col" className="py-2 pr-3 font-medium">
@@ -133,8 +112,11 @@ export function AlternativesView({
                   <th scope="col" className="px-3 py-2 font-medium">
                     Highest risk
                   </th>
-                  <th scope="col" className="py-2 pl-3 font-medium">
+                  <th scope="col" className="px-3 py-2 font-medium">
                     Undo
+                  </th>
+                  <th scope="col" className="py-2 pl-3 font-medium">
+                    What you give up
                   </th>
                 </tr>
               </thead>
@@ -170,14 +152,55 @@ export function AlternativesView({
                       <td className="px-3 py-2">
                         {capitalize(riskLevel(x) ?? "none named")}
                       </td>
-                      <td className="py-2 pl-3">
+                      <td className="px-3 py-2">
                         {REVERSIBILITY_LABELS[x.reversibility]}
+                      </td>
+                      <td className="py-2 pl-3 align-top">
+                        {a.tradeOffs ? (
+                          <ul className="list-disc space-y-0.5 pl-4">
+                            {a.tradeOffs.map((t, i) => (
+                              <li key={i}>{t}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <span className={muted}>Not compared yet</span>
+                        )}
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+          </div>
+          <div className="space-y-2 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+            <p className="text-sm">
+              {compared
+                ? "The comparison is in the column “What you give up”. Compare again after a new assessment."
+                : "Compare the assessed options to see what each one gives up next to the others. It needs at least two assessed options."}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={!canCompare}
+                className={primaryButton}
+                onClick={onCompare}
+              >
+                {isComparing
+                  ? "Comparing…"
+                  : compared
+                    ? "Compare again"
+                    : "Compare"}
+              </button>
+              <HistoryButton
+                title="Comparison history"
+                turns={history.compare}
+              />
+              {assessed.length < 2 && (
+                <span className={muted}>
+                  {assessed.length} of 2 assessed options needed.
+                </span>
+              )}
+            </div>
           </div>
         </section>
       )}
@@ -222,6 +245,8 @@ function OptionDetails({
 }) {
   const x = a.assessment;
   const known = new Set(conclusions.map((c) => c.discoverykey));
+  const [isOpen, setIsOpen] = useState(false);
+  const [first, ...rest] = a.approach.split(/\n\s*\n/).filter((p) => p.trim());
   return (
     <article
       id={`option-${a.id}`}
@@ -235,105 +260,125 @@ function OptionDetails({
         >
           {a.title}
           {a.isBaseline && <span className={baselineBadge}>No AI</span>}
+          {x && <span className={muted}>Assessed</span>}
         </h3>
-        <p>{a.approach}</p>
+        <p>{first}</p>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={`option-${a.id}-more`}
+          onClick={() => setIsOpen(!isOpen)}
+          className="text-blue-700 underline hover:text-blue-900 dark:text-blue-300"
+        >
+          {isOpen ? "Show less" : "Show more"}
+        </button>
       </header>
 
-      {a.inspiredBy && a.inspiredBy.length > 0 && (
-        <List
-          title="Inspired by cases"
-          items={a.inspiredBy.map((c) => (
-            <CaseLink key={c.caseId} reference={c} />
+      {isOpen && (
+        <div id={`option-${a.id}-more`} className="space-y-4">
+          {rest.map((p, i) => (
+            <p key={i}>{p}</p>
           ))}
-        />
-      )}
 
-      <Part title="Acts on">
-        <ul className="space-y-1">
-          {a.addresses.map((x) => (
-            <li key={x.discoveryKey}>
-              <span className="font-mono">{x.discoveryKey}</span>
-              {!known.has(x.discoveryKey) && (
-                <span className={muted}> (no conclusion)</span>
-              )}
-              : {x.how}
-            </li>
-          ))}
-        </ul>
-      </Part>
+          {a.inspiredBy && a.inspiredBy.length > 0 && (
+            <List
+              title="Inspired by cases"
+              items={a.inspiredBy.map((c) => (
+                <CaseLink key={c.caseId} reference={c} />
+              ))}
+            />
+          )}
 
-      {x ? (
-        <>
-          <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-            <Fact term={`Benefit: ${x.benefit.level}`}>
-              {x.benefit.description}{" "}
-              <span className={muted}>Metric: {x.benefit.metric}</span>
-            </Fact>
-            <Fact term={`Cost: ${x.cost.build} to build, ${x.cost.run} to run`}>
-              {x.cost.description}
-            </Fact>
-            <Fact term="Time">
-              First value in {x.time.firstValue}, fully deployed in{" "}
-              {x.time.fullDeployment}.
-            </Fact>
-            <Fact term="Root cause and undo">
-              {x.fixesRootCause
-                ? "Fixes the root cause."
-                : "Eases the symptoms only."}{" "}
-              {REVERSIBILITY_LABELS[x.reversibility]} to undo.
-            </Fact>
-          </dl>
-          <List
-            title="Stakeholders"
-            items={x.stakeholders.map(
-              (s) => `${s.who} (${s.role}): ${s.change}`,
-            )}
-          />
-          <List
-            title="Risks"
-            items={x.risks.map((r) => (
-              <>
-                {r.risk} ({r.likelihood} likelihood). {r.mitigation}
-                {r.failedCase && (
-                  <>
-                    {" "}
-                    But a case failed with this approach:{" "}
-                    <CaseLink reference={r.failedCase} />
-                  </>
+          <Part title="Acts on">
+            <ul className="space-y-1">
+              {a.addresses.map((x) => (
+                <li key={x.discoveryKey}>
+                  <span className="font-mono">{x.discoveryKey}</span>
+                  {!known.has(x.discoveryKey) && (
+                    <span className={muted}> (no conclusion)</span>
+                  )}
+                  : {x.how}
+                </li>
+              ))}
+            </ul>
+          </Part>
+
+          {x ? (
+            <>
+              <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                <Fact term={`Benefit: ${x.benefit.level}`}>
+                  {x.benefit.description}{" "}
+                  <span className={muted}>Metric: {x.benefit.metric}</span>
+                </Fact>
+                <Fact
+                  term={`Cost: ${x.cost.build} to build, ${x.cost.run} to run`}
+                >
+                  {x.cost.description}
+                </Fact>
+                <Fact term="Time">
+                  First value in {x.time.firstValue}, fully deployed in{" "}
+                  {x.time.fullDeployment}.
+                </Fact>
+                <Fact term="Root cause and undo">
+                  {x.fixesRootCause
+                    ? "Fixes the root cause."
+                    : "Eases the symptoms only."}{" "}
+                  {REVERSIBILITY_LABELS[x.reversibility]} to undo.
+                </Fact>
+              </dl>
+              <List
+                title="Stakeholders"
+                items={x.stakeholders.map(
+                  (s) => `${s.who} (${s.role}): ${s.change}`,
                 )}
-              </>
-            ))}
-          />
-          <List title="Check before deciding" items={x.assumptions} />
-        </>
-      ) : (
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            disabled={!canRun || isAssessing}
-            className={secondaryButton}
-            onClick={onAssess}
-          >
-            {isAssessing ? "Assessing…" : "Assess"}
-          </button>
-          <p className={muted}>Not assessed yet.</p>
-          <HistoryButton title={`Assessment of ${a.title}`} turns={turns} />
+              />
+              <List
+                title="Risks"
+                items={x.risks.map((r) => (
+                  <>
+                    {r.risk} ({r.likelihood} likelihood). {r.mitigation}
+                    {r.failedCase && (
+                      <>
+                        {" "}
+                        But a similar case failed:{" "}
+                        <CaseLink reference={r.failedCase} />
+                      </>
+                    )}
+                  </>
+                ))}
+              />
+              <List title="Check before deciding" items={x.assumptions} />
+            </>
+          ) : (
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={!canRun || isAssessing}
+                className={secondaryButton}
+                onClick={onAssess}
+              >
+                {isAssessing ? "Assessing…" : "Assess"}
+              </button>
+              <p className={muted}>Not assessed yet.</p>
+              <HistoryButton title={`Assessment of ${a.title}`} turns={turns} />
+            </div>
+          )}
+          {x && (
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                disabled={!canRun || isAssessing}
+                className={secondaryButton}
+                onClick={onAssess}
+              >
+                {isAssessing ? "Assessing…" : "Reassess"}
+              </button>
+              <HistoryButton title={`Assessment of ${a.title}`} turns={turns} />
+            </div>
+          )}
+          {a.tradeOffs && <List title="What you give up" items={a.tradeOffs} />}
         </div>
       )}
-      {x && (
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            disabled={!canRun || isAssessing}
-            className={secondaryButton}
-            onClick={onAssess}
-          >
-            {isAssessing ? "Assessing…" : "Reassess"}
-          </button>
-          <HistoryButton title={`Assessment of ${a.title}`} turns={turns} />
-        </div>
-      )}
-      {a.tradeOffs && <List title="What you give up" items={a.tradeOffs} />}
     </article>
   );
 }
@@ -360,9 +405,8 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
-/** A link that opens a dialog with the case, and why the model used it. */
+/** A link that opens a dialog with the case, and why it is linked. */
 function CaseLink({ reference }: { reference: CaseRef }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const [shownId, setShownId] = useState(reference.caseId);
   const [hit, setHit] = useState<CaseHit | null>(null);
@@ -395,56 +439,48 @@ function CaseLink({ reference }: { reference: CaseRef }) {
     setHit(null);
     setError("");
     setIsOpen(true);
-    dialog.current?.showModal();
   }
+
+  const score =
+    reference.score !== undefined ? Math.round(reference.score * 100) : null;
 
   return (
     <>
-      <button type="button" className="underline" onClick={open}>
-        “{reference.title}”
-      </button>{" "}
-      {reference.score !== undefined && (
-        <strong>{Math.round(reference.score * 100)}% similar</strong>
-      )}{" "}
-      — {reference.note}
-      <dialog
-        ref={dialog}
-        aria-label={reference.title}
-        className="m-auto max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-lg border border-zinc-300 bg-white p-6 text-zinc-900 backdrop:bg-black/50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-        onClose={() => setIsOpen(false)}
-        onClick={(e) => e.target === dialog.current && dialog.current?.close()}
+      <button
+        type="button"
+        className="text-left font-medium text-blue-700 underline underline-offset-2 hover:text-blue-900 dark:text-blue-300 dark:hover:text-blue-100"
+        onClick={open}
       >
-        <div className="mb-4 flex items-baseline justify-between gap-4">
-          <h2 className="text-lg font-medium">{reference.title}</h2>
-          <button
-            type="button"
-            className={secondaryButton}
-            onClick={() => dialog.current?.close()}
-          >
-            Close
-          </button>
-        </div>
-        <div className="mb-4 space-y-1 rounded-lg bg-blue-50 p-4 text-sm dark:bg-blue-950/40">
+        “{reference.title}”
+      </button>
+      {score !== null && (
+        <span className="ml-2 inline-block rounded-full bg-blue-100 px-2 py-0.5 align-middle text-xs font-semibold text-blue-900 dark:bg-blue-950 dark:text-blue-100">
+          {score}% similar
+        </span>
+      )}
+      <span className={muted}> — {reference.note}</span>
+      <Modal
+        title={reference.title}
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+      >
+        <section className="space-y-1 rounded-lg bg-blue-50 p-4 dark:bg-blue-950/40">
           <h3 className="font-medium">Why this case is linked</h3>
-          {reference.score !== undefined && (
-            <p>
-              Similarity to this option: {Math.round(reference.score * 100)}%
-            </p>
-          )}
+          {score !== null && <p>Similarity to this option: {score}%</p>}
           <p>{reference.note}</p>
           <Link
             href={`/cases?case=${encodeURIComponent(reference.caseId)}`}
-            className="underline"
+            className="inline-block underline underline-offset-2"
           >
             Open in the case search
           </Link>
-        </div>
+        </section>
         {error && <p role="alert">{error}</p>}
         {!hit && !error && <p className={muted}>Loading the case…</p>}
         {hit && (
           <CaseCard key={hit.id} hit={hit} onOpenCase={setShownId} startOpen />
         )}
-      </dialog>
+      </Modal>
     </>
   );
 }
@@ -464,39 +500,24 @@ function List({ title, items }: { title: string; items: ReactNode[] }) {
 
 /** Shows what the model did in a loop: every tool call, with its arguments and result. */
 function HistoryButton({ title, turns }: { title: string; turns?: Turn[] }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
   if (!turns || turns.length === 0) return null;
   return (
     <>
       <button
         type="button"
         className={secondaryButton}
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => setIsOpen(true)}
       >
         Tool calls
       </button>
-      <dialog
-        ref={dialog}
-        aria-label={title}
-        className="m-auto max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-lg border border-zinc-300 bg-white p-6 text-zinc-900 backdrop:bg-black/50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-        onClick={(e) => e.target === dialog.current && dialog.current?.close()}
-      >
-        <div className="mb-4 flex items-baseline justify-between gap-4">
-          <h2 className="text-lg font-medium">{title}</h2>
-          <button
-            type="button"
-            className={secondaryButton}
-            onClick={() => dialog.current?.close()}
-          >
-            Close
-          </button>
-        </div>
+      <Modal title={title} isOpen={isOpen} onClose={() => setIsOpen(false)}>
         <div className="space-y-8">
           {turns.map((turn) => (
             <TurnDetail key={turn.id} turn={turn} />
           ))}
         </div>
-      </dialog>
+      </Modal>
     </>
   );
 }

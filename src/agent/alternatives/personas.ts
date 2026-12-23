@@ -4,8 +4,9 @@ import { readSkill } from "../skills";
 import {
   assessAlternative,
   compareAlternatives,
-  findSimilarCases,
   proposeAlternatives,
+  refineAlternative,
+  type ScoredCase,
 } from "./tools";
 import {
   LIMIT_QUESTIONS,
@@ -69,24 +70,63 @@ function describeAssessed(a: Alternative): string[] {
   ];
 }
 
-/** `targetId` is the option the assessor looks at; the other personas ignore it. */
+function describeCase(c: ScoredCase): string {
+  const x = c.summary;
+  return [
+    `- ${c.id} (${Math.round(c.score * 100)}% similar): ${x.title}, ${x.company}, ${x.industry}, ${x.year}.`,
+    `  Problem: ${x.problem}`,
+    `  What was done: ${x.initiative}`,
+    `  Impact: ${x.impact}`,
+  ].join("\n");
+}
+
+/** What the proposer is given to change one option with cases that worked. */
+function refineContext(
+  state: AlternativesState,
+  targetId: string,
+  cases: ScoredCase[],
+): string[] {
+  const target = state.alternatives.find((a) => a.id === targetId);
+  return [
+    "## Improve one option with cases that worked",
+    "",
+    "The options are proposed. Now improve only this one with what worked in the real cases below. Keep its idea, and whether it uses AI. Take from the cases the approaches that fit this client's limits, such as how it was rolled out, who was involved, or what was measured, and write them into the approach. Name the company and what it did. Never invent anything a case does not say.",
+    "",
+    "The option to improve:",
+    ...(target ? [describeProposal(target)] : ["- none"]),
+    "",
+    "Cases that worked, found by the app as the most similar to it:",
+    ...cases.map(describeCase),
+    "",
+    'Set "enough" to true when the option now has what it needs from real cases, false when another look at cases, after this change, could still improve it.',
+  ];
+}
+
+/**
+ * `targetId` is the option the assessor looks at, or the one the proposer improves with `refining`,
+ * the cases that worked. The other personas ignore both.
+ */
 export function createAlternativesPersonas(
   brief: Brief,
   targetId = "",
+  refining?: ScoredCase[],
 ): Persona<AlternativesState>[] {
   const keys = brief.discoveries.map((d) => d.key);
   const specs: Spec[] = [
     {
       name: "proposer",
       shortDescription: "switch to me to propose the options",
-      context: () => [
+      context: (state) => [
         "Conclusions of the discovery:",
         ...describeConclusions(brief),
         "",
         "Limits named by the client:",
         ...describeLimits(brief),
+        ...(refining ? ["", ...refineContext(state, targetId, refining)] : []),
       ],
-      tools: [proposeAlternatives(keys)],
+      tools: refining
+        ? [refineAlternative(targetId, refining)]
+        : [proposeAlternatives(keys)],
     },
     {
       name: "assessor",
@@ -111,7 +151,7 @@ export function createAlternativesPersonas(
           ),
         ];
       },
-      tools: [findSimilarCases(), assessAlternative(targetId)],
+      tools: [assessAlternative(targetId)],
     },
     {
       name: "comparer",
@@ -141,15 +181,21 @@ export function createAlternativesPersonas(
   }));
 }
 
-export function describeAlternativesStep(brief: Brief, targetId = "") {
+export function describeAlternativesStep(
+  brief: Brief,
+  targetId = "",
+  refining?: ScoredCase[],
+) {
   const keys = brief.discoveries.map((d) => d.key).join(", ");
   return (state: AlternativesState): string => {
     switch (state.step) {
       case "proposer":
+        if (refining)
+          return `Next step: call refine_alternative once for ${targetId}, with its approach rewritten using what worked in ${refining.map((c) => c.id).join(", ")}. In "borrowed", list the cases you took from, and set "enough".`;
         return `Next step: call propose_alternatives once, with 3 to 4 options. Exactly one of them has "isBaseline": true and uses no AI. In "addresses", every option names the discoveries it acts on, using these keys only: ${keys}.`;
       case "assessor": {
         const target = state.alternatives.find((a) => a.id === targetId);
-        return `Next step: first call find_similar_cases to look for failed cases of something similar to ${targetId} "${target?.title}" (search again with other words if needed), and think about why it could fail. Then call assess_alternative for ${targetId} only. Fill in every field.`;
+        return `Next step: find the weaknesses of ${targetId} "${target?.title}": how it can fail, what it leaves unsolved, and what it takes for granted. Then call assess_alternative once for ${targetId} only, with each concern as a risk. Fill in every field.`;
       }
       case "comparer":
         return `Next step: call compare once, with one item for each of these options: ${needingTradeOffs(
@@ -161,9 +207,22 @@ export function describeAlternativesStep(brief: Brief, targetId = "") {
   };
 }
 
-export function alternativesRetryTemplate(state: AlternativesState): OwnCall {
+export function alternativesRetryTemplate(
+  state: AlternativesState,
+  refining?: ScoredCase[],
+): OwnCall {
   switch (state.step) {
     case "proposer":
+      if (refining)
+        return {
+          name: "refine_alternative",
+          args: {
+            title: FILL_IN,
+            approach: FILL_IN,
+            borrowed: refining.map((c) => ({ caseId: c.id, note: FILL_IN })),
+            enough: false,
+          },
+        };
       return {
         name: "propose_alternatives",
         args: {
