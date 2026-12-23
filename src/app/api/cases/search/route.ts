@@ -28,6 +28,9 @@ const requestSchema = z.union([
       keywords: z.array(z.string().max(100)).max(30).optional(),
       filters: filtersSchema.optional(),
       limit: z.number().int().min(1).max(50).optional(),
+      similar: z.number().int().min(0).max(5).optional(),
+      rerank: z.boolean().optional(),
+      prefer: filtersSchema.optional(),
     }),
   }),
   z.object({

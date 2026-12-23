@@ -8,6 +8,8 @@ const options = {
   outcome: ["positive", "mixed", "in-progress", "negative"],
   case_type: [],
   initiative_type: [],
+  community: [],
+  concepts: [],
   year: ["2024"],
 };
 

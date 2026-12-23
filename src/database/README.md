@@ -87,6 +87,17 @@ It stores, for each case:
 - metadata `concepts`: the labels of its concepts, and `community`: the name of its community;
 - connections tagged `graphify-concepts` to the cases that share the most concepts with it, rare concepts counting more, weighted 0 to 1; and `graphify-pattern` to cases graphify found to follow the same pattern.
 
+Search uses them: `concepts` and `community` are filters of `retrieval.ts` and the MCP server's `search_cases`, every case carries them, and a case's similar cases are up to 3 of the model's `similar-*` connections followed by up to 2 cases that share its concepts.
+These similar cases are read straight from the stored connections (`graph_vertex_anchors`), with no new search, embedding or model call.
+
+`search_cases` (and `CaseLibrary.search`) can also:
+
+- `similar` (0 to 5): for each case found, add that many cases the graph connects to it most strongly (`graph:transverse`, one step, weights of 0.4 and up);
+- `rerank`: reorder the candidates by how well each case's text answers the question, with ragall's local cross-encoder (ms-marco-MiniLM, downloaded once from Hugging Face, then run on this computer). It needs a question; when it fails, the search's order is kept and a notice says why;
+- `prefer`: priorities. They take the same keys as the filters, without years, but only put the matching cases first: the others stay.
+
+They run in that order, and the answer gives the pipeline that ran and, for each case, how each step found it.
+
 Each run replaces everything it stored before and leaves the `similar-*` connections of `db:seed` as they are. Run it again after building the graphify graph again.
 
 | Option | Default | What it does |

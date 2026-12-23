@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { tokenize } from "ragall/ingestion";
 import { Pipe, StepCatalog, type SerializedStep } from "ragall/libraries/pipe";
+import { CrossEncoderReranker } from "ragall/libraries/crossEncoder";
 import { ExcludeMerger, RRFMerger } from "ragall/merger";
 import type { AnyRetrievedAnchor, Metadata } from "ragall/models";
 import {
@@ -23,6 +24,7 @@ import {
   GraphRetrieval,
   Merge,
   MetadataRetrieval,
+  RerankRetrieval,
   SourceRetrieval,
   VectorRetrieval,
 } from "ragall/retrieval";
@@ -38,6 +40,9 @@ export const FILTER_KEYS = [
   "outcome",
   "case_type",
   "initiative_type",
+  // from graphify (npm run db:graphify): many values, so for the MCP server and the API, not the search plan
+  "community",
+  "concepts",
 ] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
@@ -54,6 +59,22 @@ export type CaseQuery = {
   filters?: CaseFilters;
   /** How many cases to return, 1 to 50 (10). */
   limit?: number;
+  /**
+   * For each case found, also take up to this many cases (0 to 5) that the graph connects to it most
+   * strongly, over its similar-* and graphify-* connections of 0.4 and up. They join the candidates
+   * before reranking and the priorities.
+   */
+  similar?: number;
+  /**
+   * Reorder the candidates by how well each case's text answers the text, with a local cross-encoder
+   * (ms-marco-MiniLM, downloaded once from Hugging Face). Slower, and more precise than the fused ranks.
+   */
+  rerank?: boolean;
+  /**
+   * Priorities: values to put first without leaving the other cases out, unlike filters. A case moves up
+   * by how many of these keys it matches; otherwise the order stays.
+   */
+  prefer?: CaseFilters;
 };
 
 export type RelatedCase = {
@@ -63,7 +84,10 @@ export type RelatedCase = {
   industry: string;
   /** Similarity from 0 to 1. */
   weight: number;
-  /** similar-problem, similar-solution, similar-technology or similar-context. */
+  /**
+   * similar-problem, similar-solution, similar-technology or similar-context, as the model judged them
+   * (db:seed); or graphify-concepts (they share concepts) or graphify-pattern (the same pattern), from graphify.
+   */
   tag: string;
   description: string;
 };
@@ -84,6 +108,10 @@ export type CaseHit = {
   sourceType: string[];
   evidence: string | null;
   keywords: string[];
+  /** Technologies, approaches, benefits and failure modes it shares with other cases, from graphify. */
+  concepts: string[];
+  /** The group of cases graphify put it in, such as "Cyber attacks and manual fallback"; "" without one. */
+  community: string;
   /** 2 to 3 sentences on what the case is about, written at seeding. */
   context: string;
   /** Markdown, as in the case file. */
@@ -95,6 +123,11 @@ export type CaseHit = {
   };
   /** Why it was found: the meaning's similarity (-1 to 1) and the keywords it has. */
   match: { similarity?: number; keywords: string[] };
+  /**
+   * How the pipeline's steps found it, in their order, as ragall reports them: each step's method and
+   * scores, and inside a merge, the retrieval of each of its pipes. Empty for a case opened by its id.
+   */
+  retrieval: unknown[];
   /** The most similar cases, from the graph, most similar first. */
   related: RelatedCase[];
 };
@@ -103,6 +136,8 @@ export type CaseSearchResult = {
   /** The query as searched: unknown keywords and filter values are left out. */
   query: CaseQuery & { keywords: string[]; filters: CaseFilters };
   hits: CaseHit[];
+  /** The ragall steps that were run, as JSON: the filters, then the search by meaning and by keywords. */
+  pipeline: SerializedStep[];
   /** What the reader should know about this search, such as a part that could not run. */
   notices: string[];
 };
@@ -140,9 +175,15 @@ const QUESTION_WORDS = new Set(
 );
 /** Keywords found in more than this share of the cases are not searched. */
 const MAX_KEYWORD_SHARE = 0.4;
+/** Similar cases shown per case: the model's similar-* first, then those sharing graphify's concepts. */
 const RELATED_PER_CASE = 3;
+const RELATED_BY_CONCEPTS = 2;
 /** How many each search returns before the results are cut to the limit. */
 const CANDIDATES = 50;
+/** The weakest graph connection that brings in a similar case. */
+const SIMILAR_THRESHOLD = 0.4;
+/** How many candidates the cross-encoder keeps, at least: the priorities then reorder them. */
+const RERANK_CANDIDATES = 20;
 const GLOBAL_KEY = Symbol.for("fde-helper.case-library");
 
 export class CaseLibrary {
@@ -209,6 +250,11 @@ export class CaseLibrary {
       ...new GraphRetrieval(this.graph).getStepGenerators(),
       new DeterminedRetrieval(this.sources).getStepGenerator(),
       new SourceRetrieval(this.sources).getStepGenerator(),
+      // the model loads on the first rerank only
+      new RerankRetrieval(
+        new CrossEncoderReranker(),
+        this.sources,
+      ).getStepGenerator(),
       new Merge().getStepGenerator(),
       new Exclude().getStepGenerator(),
     ];
@@ -305,7 +351,22 @@ export class CaseLibrary {
     const text = query.text.trim();
     const keywords = this.knownKeywords([...(query.keywords ?? []), text]);
     const filters = await this.cleanFilters(query.filters);
-    const applied = { ...query, text, keywords, filters, limit };
+    const prefer = await this.cleanFilters(query.prefer);
+    delete prefer.yearFrom;
+    delete prefer.yearTo;
+    const similar = Math.min(5, Math.max(0, Math.round(query.similar ?? 0)));
+    const rerank = Boolean(query.rerank) && text !== "";
+    const applied = {
+      ...query,
+      text,
+      keywords,
+      filters,
+      limit,
+      similar,
+      rerank,
+      prefer,
+    };
+    const extras = { similar, rerank, limit };
     const notices: string[] = [];
 
     const filterSteps = await this.filterSteps(filters);
@@ -313,22 +374,62 @@ export class CaseLibrary {
       return {
         query: applied,
         hits: [],
+        pipeline: [],
         notices: ["No case is from those years."],
       };
     }
-    let found = await this.run(text, keywords, filterSteps, notices);
+    let { found, pipeline } = await this.run(
+      text,
+      keywords,
+      filterSteps,
+      notices,
+      extras,
+    );
     if (found.anchorIds.length === 0 && filterSteps.length > 0) {
       notices.push(
         "No case matches every filter, so these results leave the filters out.",
       );
-      found = await this.run(text, keywords, [], notices);
+      ({ found, pipeline } = await this.run(
+        text,
+        keywords,
+        [],
+        notices,
+        extras,
+      ));
     }
-    const ids = found.anchorIds.slice(0, limit);
+    const ids = (await this.prioritized(found.anchorIds, prefer)).slice(
+      0,
+      limit,
+    );
     return {
       query: applied,
       hits: await this.describe(ids, found.chronologicalRetrievalMap),
+      pipeline,
       notices,
     };
+  }
+
+  /** The anchors in their order, but those matching more of the preferred keys first. */
+  private async prioritized(
+    anchorIds: string[],
+    prefer: CaseFilters,
+  ): Promise<string[]> {
+    const keys = FILTER_KEYS.filter((key) => prefer[key]?.length);
+    if (keys.length === 0 || anchorIds.length === 0) return anchorIds;
+    const score = new Map<string, number>();
+    for (const key of keys) {
+      const matching = await this.metadata.listByKeyValues(
+        (prefer[key] ?? []).map((value) => ({ key, value })),
+        "OR",
+        anchorIds,
+      );
+      for (const anchor of new Set(matching.map((item) => item.anchorId)))
+        score.set(anchor, (score.get(anchor) ?? 0) + 1);
+    }
+    // a stable sort: equal scores keep the search's order
+    return [...anchorIds].sort(
+      (a, b) => (score.get(b) ?? 0) - (score.get(a) ?? 0),
+    );
   }
 
   /** The case with this id, such as "telco-050", or undefined. */
@@ -375,8 +476,30 @@ export class CaseLibrary {
     keywords: string[],
     filterSteps: SerializedStep[],
     notices: string[],
+    extras: { similar: number; rerank: boolean; limit: number },
   ) {
     const basedOnPrevious = filterSteps.length > 0;
+    // the graph's similar cases, then the cross-encoder over a short list: it reads each case's text
+    const afterSteps = (withRerank: boolean): SerializedStep[] => [
+      ...(extras.similar > 0
+        ? [
+            step("graph:transverse", {
+              topK: extras.similar,
+              maxDepth: 1,
+              threshold: SIMILAR_THRESHOLD,
+            }),
+          ]
+        : []),
+      ...(withRerank
+        ? [
+            step("rerank", {
+              query: text,
+              minRank: -1,
+              topK: Math.max(extras.limit, RERANK_CANDIDATES),
+            }),
+          ]
+        : []),
+    ];
     const keywordStep = keywords.length
       ? [
           step("bm25", {
@@ -410,9 +533,24 @@ export class CaseLibrary {
         ? new Pipe(...this.catalog.parseSteps(steps)).run()
         : Promise.resolve({ anchorIds: [], chronologicalRetrievalMap: {} });
 
-    const steps = [...filterSteps, ...searchSteps(true)];
+    const withSearch = (withMeaning: boolean, withRerank: boolean) => {
+      const found = [...filterSteps, ...searchSteps(withMeaning)];
+      // the graph and the reranker need something found before them
+      return found.length ? [...found, ...afterSteps(withRerank)] : [];
+    };
+    if (extras.rerank) {
+      const steps = withSearch(true, true);
+      try {
+        return { found: await runSteps(steps), pipeline: steps };
+      } catch (error) {
+        notices.push(
+          `Reranking failed, so the cases are in the search's order: ${(error as Error).message}`,
+        );
+      }
+    }
+    const steps = withSearch(true, false);
     try {
-      return await runSteps(steps);
+      return { found: await runSteps(steps), pipeline: steps };
     } catch (error) {
       if (!text) throw error;
       // the meaning needs Ollama: keep the keywords and filters
@@ -420,7 +558,8 @@ export class CaseLibrary {
         `Searching by meaning failed, so only keywords were searched: ${(error as Error).message}. ` +
           `It needs Ollama at ${this.options.ollamaUrl} with ${this.options.embedModel}.`,
       );
-      return runSteps([...filterSteps, ...searchSteps(false)]);
+      const fallback = withSearch(false, false);
+      return { found: await runSteps(fallback), pipeline: fallback };
     }
   }
 
@@ -466,6 +605,8 @@ export class CaseLibrary {
           ...(metadata.keywords ?? []),
           ...(metadata.ai_keywords ?? []),
         ],
+        concepts: metadata.concepts ?? [],
+        community: one("community"),
         context: anchor.enrichedSource,
         sections: {
           problem: item.sections["Problem statement"] ?? "",
@@ -474,6 +615,9 @@ export class CaseLibrary {
           sources: item.sections["Sources"] ?? "",
         },
         match: matchOf(retrievals[anchor.anchorId] ?? []),
+        retrieval: (retrievals[anchor.anchorId] ?? []).map(
+          (retrieved) => retrieved.retrieval,
+        ),
         related: related.get(anchor.anchorId) ?? [],
       };
     });
@@ -485,10 +629,7 @@ export class CaseLibrary {
     const links = await Promise.all(
       anchorIds.map(async (anchorId) => {
         const [itself] = await this.graph.getItselfAndItsNeighbors(anchorId);
-        const vertices = (itself?.structure.vertices ?? []).filter((vertex) =>
-          vertex.tag.startsWith("similar-"),
-        );
-        return [anchorId, vertices.slice(0, RELATED_PER_CASE)] as const;
+        return [anchorId, relatedVertices(itself?.structure.vertices ?? [])] as const;
       }),
     );
     const targets = [
@@ -526,6 +667,32 @@ export class CaseLibrary {
       ]),
     );
   }
+}
+
+/**
+ * The connections to show, strongest first: up to RELATED_PER_CASE that the model judged similar, then up to
+ * RELATED_BY_CONCEPTS more cases that share graphify's concepts. Each case once, with its strongest connection.
+ */
+export function relatedVertices<T extends { toAnchorId: string; tag: string; weight: number }>(
+  vertices: T[],
+): T[] {
+  const byWeight = (a: T, b: T) => b.weight - a.weight;
+  const shown = new Set<string>();
+  const firstOf = (tagPrefix: string, max: number) => {
+    const picked: T[] = [];
+    for (const vertex of vertices
+      .filter((item) => item.tag.startsWith(tagPrefix))
+      .sort(byWeight)) {
+      if (picked.length === max) break;
+      if (shown.has(vertex.toAnchorId)) continue;
+      shown.add(vertex.toAnchorId);
+      picked.push(vertex);
+    }
+    return picked;
+  };
+  const similar = firstOf("similar-", RELATED_PER_CASE);
+  const byConcepts = firstOf("graphify-", RELATED_BY_CONCEPTS);
+  return [...similar, ...byConcepts];
 }
 
 function step(

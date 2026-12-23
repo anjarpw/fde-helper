@@ -30,6 +30,8 @@ Values must be written as stored (case is ignored); unknown values are left out:
 - outcome: "positive" (it worked), "mixed" (gains with a documented downside or reversal), "in-progress" (targets only), "negative" (failed or caused harm).
 - case_type: ${values("case_type")}
 - initiative_type: ${values("initiative_type")}
+- community: the group of similar cases graphify put a case in: ${values("community")}
+- concepts: technologies, approaches, benefits and failure modes shared across cases (${options.concepts.length}), such as "ransomware", "human in the loop", "algorithmic bias", "llm chatbot"; metadata_values lists them all.
 - yearFrom, yearTo: the year of launch or result, inclusive.`;
 
 const filtersSchema = z
@@ -58,8 +60,11 @@ function summary(hit: CaseHit) {
     initiativeType: hit.initiativeType,
     evidence: hit.evidence,
     context: hit.context,
+    community: hit.community,
+    concepts: hit.concepts,
     impact: hit.sections.impact,
     match: hit.match,
+    retrieval: hit.retrieval,
     related: hit.related.map(({ id, title, weight, description }) => ({
       id,
       title,
@@ -86,11 +91,19 @@ serveStdio(() => {
     "search_cases",
     {
       description:
-        "Finds real, sourced case studies of AI and business transformation (572 cases across 20 industries), " +
+        "Finds real, sourced case studies of AI and business transformation (745 cases across 20 industries), " +
         "each with its problem, initiative and measured impact. Searches by meaning and by keywords together, " +
         "within the filters, best first. Each case comes with a short context, its impact, and its most similar " +
-        "cases. Use get_case for the full case with its sources. For searches this tool cannot express, " +
-        "compose them with pipe (read pipe_guide first).",
+        "cases. Beyond that it can:\n" +
+        "- similar: take cases connected in the similarity graph to those found (judged similar in problem, " +
+        "solution, technology or setting, or sharing concepts), to widen a short or narrow list;\n" +
+        "- rerank: reorder the candidates by how well each case's text answers the question, with a local " +
+        "cross-encoder: more precise, a few seconds slower, and it needs a question;\n" +
+        "- prefer: priorities, values put first without leaving the other cases out, unlike filters: use them " +
+        "for what matters but is not a must, such as a preferred country or outcome.\n" +
+        "They run in that order: search, similar cases, rerank, then priorities. The answer gives the pipeline " +
+        "that ran and, for each case, how each step found it. Use get_case for the full case with its sources. " +
+        "For searches this tool cannot express, compose them with pipe (read pipe_guide first).",
       inputSchema: z.object({
         question: z
           .string()
@@ -111,10 +124,30 @@ serveStdio(() => {
           .max(50)
           .optional()
           .describe("How many cases to return (10)."),
+        similar: z
+          .number()
+          .int()
+          .min(0)
+          .max(5)
+          .optional()
+          .describe(
+            "For each case found, add up to this many cases the similarity graph connects to it most strongly (0, none). 1 or 2 is usually enough.",
+          ),
+        rerank: z
+          .boolean()
+          .optional()
+          .describe(
+            "Reorder the candidates by how well each case answers the question, with a local cross-encoder (false). Ignored without a question.",
+          ),
+        prefer: filtersSchema
+          .optional()
+          .describe(
+            "Priorities: the same keys as filters (without years), but cases matching them only come first; the others stay. A case moves up by how many keys it matches.",
+          ),
       }),
       annotations: { readOnlyHint: true },
     },
-    async ({ question, keywords, filters, limit }) => {
+    async ({ question, keywords, filters, limit, similar, rerank, prefer }) => {
       if (!question.trim() && !keywords?.length && !filters) {
         throw new Error("Give a question, keywords or filters.");
       }
@@ -123,9 +156,13 @@ serveStdio(() => {
         keywords,
         filters,
         limit,
+        similar,
+        rerank,
+        prefer,
       });
       return json({
         searched: result.query,
+        pipeline: result.pipeline,
         notices: result.notices,
         cases: result.hits.map(summary),
       });

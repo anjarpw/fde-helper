@@ -1,6 +1,6 @@
 // Runs against the committed cases.sqlite, without Ollama: only searches that need no embedding.
 import { describe, expect, it } from "vitest";
-import { CaseLibrary } from "./retrieval";
+import { CaseLibrary, relatedVertices } from "./retrieval";
 
 const library = CaseLibrary.open();
 
@@ -53,6 +53,64 @@ describe("the case library", () => {
     }
   });
 
+  it("gives the pipeline it ran, and how each step found each case", async () => {
+    const { pipeline, hits } = await library.search({
+      text: "",
+      keywords: ["chatbot"],
+      filters: { outcome: ["negative"] },
+      limit: 3,
+    });
+    expect(pipeline.map((item) => item.identifier)).toEqual([
+      "metadata",
+      "bm25",
+    ]);
+    expect(hits.length).toBe(3);
+    for (const hit of hits) {
+      const methods = (hit.retrieval as { method: string }[]).map(
+        (item) => item.method,
+      );
+      expect(methods).toEqual(["search:params", "search:keywords"]);
+    }
+  });
+
+  it("adds the graph's similar cases, and puts the priorities first without leaving others out", async () => {
+    const base = {
+      text: "",
+      keywords: ["chatbot"],
+      filters: { outcome: ["negative"] },
+      limit: 50,
+    };
+    const plain = await library.search(base);
+    const widened = await library.search({ ...base, similar: 1 });
+    expect(widened.pipeline.at(-1)?.identifier).toBe("graph:transverse");
+    expect(widened.hits.length).toBeGreaterThan(plain.hits.length);
+
+    const preferred = await library.search({
+      ...base,
+      prefer: { country: ["united states"] },
+    });
+    expect(preferred.query.prefer).toEqual({ country: ["United States"] });
+    expect(preferred.hits.map((hit) => hit.id).sort()).toEqual(
+      plain.hits.map((hit) => hit.id).sort(),
+    );
+    const firstOther = preferred.hits.findIndex(
+      (hit) => hit.country !== "United States",
+    );
+    expect(firstOther).toBeGreaterThan(0);
+    for (const hit of preferred.hits.slice(firstOther))
+      expect(hit.country).not.toBe("United States");
+  });
+
+  it("reranks only with a question", async () => {
+    const { query, pipeline } = await library.search({
+      text: "",
+      keywords: ["chatbot"],
+      rerank: true,
+    });
+    expect(query.rerank).toBe(false);
+    expect(pipeline.map((item) => item.identifier)).not.toContain("rerank");
+  });
+
   it("says so when no case matches every filter", async () => {
     const { notices } = await library.search({
       text: "",
@@ -71,9 +129,63 @@ describe("the case library", () => {
     expect(hit?.context.length).toBeGreaterThan(0);
     expect(hit?.related.length).toBeGreaterThan(0);
     for (const related of hit?.related ?? []) {
-      expect(related.weight).toBeGreaterThanOrEqual(0.4);
+      // db:seed keeps similarities of 0.4 and up, db:graphify shared concepts of 0.25 and up
+      expect(related.weight).toBeGreaterThanOrEqual(
+        related.tag.startsWith("graphify-") ? 0.25 : 0.4,
+      );
       expect(related.title).not.toBe("");
     }
     expect(await library.getCase("nope-001")).toBeUndefined();
+  });
+
+  it("gives a case its graphify concepts and community, and cases that share its concepts", async () => {
+    const hit = await library.getCase("agriculture-003");
+    expect(hit?.concepts).toContain("bankruptcy");
+    expect(hit?.community).not.toBe("");
+    expect(
+      hit?.related.some((related) => related.tag === "graphify-concepts"),
+    ).toBe(true);
+    expect(new Set(hit?.related.map((related) => related.id)).size).toBe(
+      hit?.related.length,
+    );
+  });
+
+  it("searches by a graphify concept", async () => {
+    const { hits, query } = await library.search({
+      text: "",
+      filters: { concepts: ["RANSOMWARE"] },
+      limit: 50,
+    });
+    expect(query.filters.concepts).toEqual(["ransomware"]);
+    expect(hits.length).toBeGreaterThan(5);
+    for (const hit of hits) expect(hit.concepts).toContain("ransomware");
+  });
+});
+
+describe("the similar cases shown", () => {
+  const vertex = (toAnchorId: string, tag: string, weight: number) => ({
+    toAnchorId,
+    tag,
+    weight,
+  });
+
+  it("puts the model's similar cases first, then those sharing concepts, each case once", () => {
+    const shown = relatedVertices([
+      vertex("a", "graphify-concepts", 0.9),
+      vertex("b", "similar-problem", 0.5),
+      vertex("c", "similar-solution", 0.7),
+      vertex("b", "graphify-concepts", 0.8),
+      vertex("d", "similar-context", 0.45),
+      vertex("e", "similar-problem", 0.41),
+      vertex("e", "graphify-pattern", 0.6),
+      vertex("f", "graphify-concepts", 0.3),
+    ]);
+    expect(shown.map((item) => `${item.toAnchorId} ${item.tag}`)).toEqual([
+      "c similar-solution",
+      "b similar-problem",
+      "d similar-context",
+      "a graphify-concepts",
+      "e graphify-pattern",
+    ]);
   });
 });

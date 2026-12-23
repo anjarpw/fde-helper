@@ -10,6 +10,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import type {
+  CaseCommentaryResponse,
   CaseFilters,
   CaseHit,
   CaseQuery,
@@ -24,7 +25,7 @@ import {
   primaryButton,
   secondaryButton,
 } from "../fde/styles";
-import { CaseCard } from "./case-card";
+import { CaseCard, JsonBlock, type CommentaryState } from "./case-card";
 
 const EXAMPLES = [
   "I want to know working examples of AI being used for insurance",
@@ -40,15 +41,25 @@ const FILTER_LABELS: Record<string, string> = {
   outcome: "Outcome",
   case_type: "Case type",
   initiative_type: "Initiative",
+  community: "Group",
+  concepts: "Concept",
 };
 
 type Busy = "search" | "case" | null;
 
-async function post<T>(body: unknown): Promise<T> {
-  const response = await fetch("/api/cases/search", {
+/** Commentaries asked of the model at once: a local model answers one at a time anyway. */
+const COMMENTARIES_AT_ONCE = 2;
+
+async function post<T>(
+  body: unknown,
+  path = "/api/cases/search",
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
   const data = await response.json().catch(() => null);
   if (!response.ok)
@@ -68,6 +79,13 @@ export function CaseSearch() {
   const [error, setError] = useState<string | null>(null);
   const caseHeading = useRef<HTMLHeadingElement>(null);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
+  const [commentaries, setCommentaries] = useState<
+    Record<string, CommentaryState>
+  >({});
+  const commentaryRun = useRef<AbortController | null>(null);
+
+  // a new search, or leaving the page, stops the commentaries of the last one
+  useEffect(() => () => commentaryRun.current?.abort(), []);
 
   useEffect(() => {
     if (openCase) caseHeading.current?.focus();
@@ -85,33 +103,80 @@ export function CaseSearch() {
     }
   }
 
+  function connection() {
+    return llm.provider === "ollama"
+      ? { provider: "ollama", baseUrl: llm.ollamaUrl }
+      : {
+          provider: "external",
+          baseUrl: llm.externalUrl,
+          apiKey: llm.apiKey,
+          organization: llm.organization,
+        };
+  }
+
+  /** The model's commentary on each case found, a few at a time, shown as each arrives. */
+  function commentOn(found: CaseSearchResponse, asked: string) {
+    commentaryRun.current?.abort();
+    const controller = new AbortController();
+    commentaryRun.current = controller;
+    if (!isModelReady || found.hits.length === 0) {
+      setCommentaries({});
+      return;
+    }
+    const question = asked.trim() || found.query.text;
+    setCommentaries(
+      Object.fromEntries(
+        found.hits.map((hit) => [hit.id, { status: "waiting" } as const]),
+      ),
+    );
+    const queue = found.hits.map((hit) => hit.id);
+    const update = (id: string, state: CommentaryState) => {
+      if (!controller.signal.aborted)
+        setCommentaries((current) => ({ ...current, [id]: state }));
+    };
+    const worker = async () => {
+      for (let id = queue.shift(); id; id = queue.shift()) {
+        if (controller.signal.aborted) return;
+        update(id, { status: "loading" });
+        try {
+          const { commentary } = await post<CaseCommentaryResponse>(
+            { question, caseId: id, model, connection: connection() },
+            "/api/cases/commentary",
+            controller.signal,
+          );
+          update(id, { status: "done", commentary });
+        } catch (failure) {
+          update(id, {
+            status: "failed",
+            error: failure instanceof Error ? failure.message : String(failure),
+          });
+        }
+      }
+    };
+    for (let i = 0; i < COMMENTARIES_AT_ONCE; i++) void worker();
+  }
+
   function search(text: string) {
     const trimmed = text.trim();
     if (!trimmed) return;
-    const connection =
-      llm.provider === "ollama"
-        ? { provider: "ollama", baseUrl: llm.ollamaUrl }
-        : {
-            provider: "external",
-            baseUrl: llm.externalUrl,
-            apiKey: llm.apiKey,
-            organization: llm.organization,
-          };
     void run(async () => {
       const found = await post<CaseSearchResponse>(
         isModelReady
-          ? { question: trimmed, model, connection }
+          ? { question: trimmed, model, connection: connection() }
           : { question: trimmed },
       );
       setResult(found);
       setOpenCase(null);
+      commentOn(found, trimmed);
     }, "search");
   }
 
   function searchAgain(plan: CaseQuery) {
     void run(async () => {
-      setResult(await post<CaseSearchResponse>({ plan }));
+      const found = await post<CaseSearchResponse>({ plan });
+      setResult(found);
       setOpenCase(null);
+      commentOn(found, question);
     }, "search");
   }
 
@@ -261,7 +326,11 @@ export function CaseSearch() {
             <ol className="space-y-4">
               {result.hits.map((hit) => (
                 <li key={hit.id}>
-                  <CaseCard hit={hit} onOpenCase={showCase} />
+                  <CaseCard
+                    hit={hit}
+                    onOpenCase={showCase}
+                    commentary={commentaries[hit.id]}
+                  />
                 </li>
               ))}
             </ol>
@@ -345,6 +414,18 @@ function SearchSummary({
           {notice}
         </p>
       ))}
+      {result.pipeline.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-xs font-medium">
+            Retrieval pipeline (JSON)
+          </summary>
+          <p className={`mt-1 text-xs ${muted}`}>
+            The ragall steps that ran, in order: the filters, then the search
+            by meaning (vector) and by keywords (BM25), merged by rank (RRF).
+          </p>
+          <JsonBlock value={result.pipeline} />
+        </details>
+      )}
     </div>
   );
 }

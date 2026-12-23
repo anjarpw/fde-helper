@@ -10,7 +10,7 @@ export default function Home() {
         <Link href="/cases" className="underline underline-offset-4">
           Find a case
         </Link>{" "}
-        among 572 real, sourced cases.
+        among 745 real, sourced cases.
       </p>
     </main>
   );

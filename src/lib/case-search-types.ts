@@ -4,6 +4,7 @@ import type {
   CaseQuery,
   CaseSearchResult,
 } from "@/database/retrieval";
+import type { CaseCommentary } from "@/lib/case-commentary";
 
 export type {
   CaseFilters,
@@ -26,3 +27,7 @@ export type CaseSearchRequest =
   | { question: string; model?: string; connection?: unknown }
   | { plan: CaseQuery }
   | { caseId: string };
+
+export type { CaseCommentary };
+
+export type CaseCommentaryResponse = { commentary: CaseCommentary };
