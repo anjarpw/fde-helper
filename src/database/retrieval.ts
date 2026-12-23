@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { tokenize } from "ragall/ingestion";
 import { Pipe, StepCatalog, type SerializedStep } from "ragall/libraries/pipe";
-import { CrossEncoderReranker } from "ragall/libraries/crossEncoder";
+import type { Reranker } from "ragall/contracts";
 import { ExcludeMerger, RRFMerger } from "ragall/merger";
 import type { AnyRetrievedAnchor, Metadata } from "ragall/models";
 import {
@@ -175,6 +175,24 @@ const QUESTION_WORDS = new Set(
 );
 /** Keywords found in more than this share of the cases are not searched. */
 const MAX_KEYWORD_SHARE = 0.4;
+/**
+ * ragall's cross-encoder, imported on the first rerank. Importing it with this file would make every
+ * route that uses the case library wait for @huggingface/transformers, which Next.js loads as an
+ * external ES module: there, the library's exports were undefined.
+ */
+class LazyReranker implements Reranker {
+  private reranker?: Promise<Reranker>;
+
+  async rerank(...args: Parameters<Reranker["rerank"]>) {
+    this.reranker ??= import("ragall/libraries/crossEncoder").then(
+      ({ CrossEncoderReranker }) => new CrossEncoderReranker(),
+    );
+    // a failed import is not kept, so the next rerank tries again
+    this.reranker.catch(() => (this.reranker = undefined));
+    return (await this.reranker).rerank(...args);
+  }
+}
+
 /** Similar cases shown per case: the model's similar-* first, then those sharing graphify's concepts. */
 const RELATED_PER_CASE = 3;
 const RELATED_BY_CONCEPTS = 2;
@@ -251,10 +269,7 @@ export class CaseLibrary {
       new DeterminedRetrieval(this.sources).getStepGenerator(),
       new SourceRetrieval(this.sources).getStepGenerator(),
       // the model loads on the first rerank only
-      new RerankRetrieval(
-        new CrossEncoderReranker(),
-        this.sources,
-      ).getStepGenerator(),
+      new RerankRetrieval(new LazyReranker(), this.sources).getStepGenerator(),
       new Merge().getStepGenerator(),
       new Exclude().getStepGenerator(),
     ];
