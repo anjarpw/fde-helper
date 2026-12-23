@@ -2,7 +2,7 @@
 
 Real, sourced case studies for FDE and product practice. Each file is one case: a problem with data points, the initiative taken, and the measured impact, with a link for every figure.
 
-Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix `telco`; banking, insurance, payments and lending use `banking`; electricity, gas, oil and charging use `energy`; hospitals, clinics and public health use `health`; water, waste, nature, air and weather use `environment`.
+Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix `telco`; banking, insurance, payments and lending use `banking`; electricity, gas, oil and charging use `energy`; hospitals, clinics and public health use `health`; water, waste, nature, air and weather use `environment`; public services, tax, benefits and city government use `government`.
 
 ## Frontmatter
 
@@ -18,7 +18,7 @@ Files are named `<industry>-<nnn>-<slug>.md`. Telecommunications uses the prefix
 | `case_type` | Main case pattern (see below) |
 | `secondary_case_types` | Other patterns that apply |
 | `initiative_type` | `ai-automation`, `ai-assist`, `ai-network`, `analytics-ml`, `digital-transformation`, `network-modernization`, `business-model`, `org-transformation` |
-| `outcome` | `positive`, `mixed` (gains with a documented downside or reversal), `in-progress` (targets only) |
+| `outcome` | `positive`, `mixed` (gains with a documented downside or reversal), `in-progress` (targets only), `negative` (failed, stopped or caused harm; kept for the lessons) |
 | `source_type` | Kind of evidence, such as company press release, vendor case study, news, peer-reviewed study |
 | `evidence` | How the figures were read (files from `banking-001` on): `opened` = original source opened; `secondary` = read in a case library that links to the original; `excerpt` = search excerpt only |
 | `sources_retrieved` | Date the sources were read |
