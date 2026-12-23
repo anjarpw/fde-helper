@@ -11,6 +11,7 @@ import {
   type SavedRun,
 } from "@/store/run-store";
 import { AlternativesView } from "./alternatives-view";
+import { DiscoveryContext } from "./discovery-context";
 import { HowItWorks } from "./how-it-works";
 import { LimitsForm } from "./limits-form";
 import { RunSidebar } from "./run-sidebar";
@@ -192,6 +193,7 @@ function AlternativesDetails({
               </div>
               <LimitsSummary run={work} />
             </section>
+            <DiscoveryContext state={run.state} />
             <AlternativesView
               alternatives={work.state.alternatives}
               conclusions={run.state.conclusions}
